@@ -1,0 +1,72 @@
+name: Trueborn demo
+
+# Builds the client of the MU Trueborn demo, set up for a server on this PC, and puts it into the "demo" release.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'claude/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trueborn-demo
+  cancel-in-progress: true
+
+jobs:
+  client:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-directx
+            kind: windows
+          - name: linux
+            kind: linux
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish Windows client
+        if: matrix.kind == 'windows'
+        shell: pwsh
+        run: ./scripts/publish/windows-ci.ps1 -Backend "DirectX11" -OutputDirectory "publish-demo"
+
+      - name: Publish Linux client
+        if: matrix.kind == 'linux'
+        shell: pwsh
+        run: |
+          dotnet tool restore
+          dotnet publish MuLinux/MuLinux.csproj -c Release -r linux-x64 -o publish-demo
+
+      - name: Point the client to the local server
+        shell: pwsh
+        run: |
+          $path = "publish-demo/appsettings.json"
+          (Get-Content $path -Raw) -replace '"ConnectServerHost":\s*"[^"]*"', '"ConnectServerHost": "127.0.0.1"' | Set-Content $path -NoNewline
+          Select-String -Path $path -Pattern 'ConnectServerHost'
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path "publish-demo\*" -DestinationPath "trueborn-client-${{ matrix.name }}.zip" -Force
+
+      - name: Upload to the demo release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view demo 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create demo --prerelease --target "${{ github.sha }}" --title "MU Trueborn demo" --notes "Automatic demo builds. Not for players."
+          }
+          gh release upload demo "trueborn-client-${{ matrix.name }}.zip" --clobber
