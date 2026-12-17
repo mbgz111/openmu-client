@@ -1,6 +1,6 @@
-name: Trueborn demo
+name: OPEN-MU demo
 
-# Builds the client of the MU Trueborn demo, set up for a server on this PC, and puts it into the "demo" release.
+# Builds the client of the OPEN-MU demo, set up for a server on this PC, and puts it into the "demo" release.
 on:
   workflow_dispatch:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: trueborn-demo
+  group: open-mu-demo
   cancel-in-progress: true
 
 jobs:
@@ -58,7 +58,7 @@ jobs:
 
       - name: Zip
         shell: pwsh
-        run: Compress-Archive -Path "publish-demo\*" -DestinationPath "trueborn-client-${{ matrix.name }}.zip" -Force
+        run: Compress-Archive -Path "publish-demo\*" -DestinationPath "open-mu-client-${{ matrix.name }}.zip" -Force
 
       - name: Upload to the demo release
         shell: pwsh
@@ -67,6 +67,6 @@ jobs:
         run: |
           gh release view demo 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
-            gh release create demo --prerelease --target "${{ github.sha }}" --title "MU Trueborn demo" --notes "Automatic demo builds. Not for players."
+            gh release create demo --prerelease --target "${{ github.sha }}" --title "OPEN-MU demo" --notes "Automatic demo builds. Not for players."
           }
-          gh release upload demo "trueborn-client-${{ matrix.name }}.zip" --clobber
+          gh release upload demo "open-mu-client-${{ matrix.name }}.zip" --clobber
