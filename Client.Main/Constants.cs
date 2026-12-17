@@ -161,6 +161,12 @@ namespace Client.Main
         /// <summary>The camera follows the hero's height smoothly instead of every terrain step.</summary>
         public static bool SMOOTH_CAMERA_HEIGHT = true;
 
+        /// <summary>
+        /// The +7..+15 glow as coloured light on the edges of the item, which keeps its texture readable, instead
+        /// of the chrome layers of the original (ItemMaterial.fx, StylizedUpgrade).
+        /// </summary>
+        public static bool STYLIZED_ITEM_GLOW = true;
+
         /// <summary>Opening the inventory in a safe zone moves the camera in on the hero (off by default).</summary>
         public static bool INVENTORY_CAMERA_SHOWCASE = false;
         /// <summary>

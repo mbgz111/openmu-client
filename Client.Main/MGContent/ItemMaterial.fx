@@ -405,6 +405,28 @@ float3 ComputeItemLight(float3 worldPos, float3 normal)
     return light;
 }
 
+// The new look of the +7..+15 glow (StylizedUpgrade 1). The part keeps its own colours and the level shows as
+// light of the item's glow colour: on its edges, in a band that travels up over it, and with a slow pulse. The
+// chrome layers of the original cover the texture; this reads no extra texture, so it is also cheaper in a crowd.
+UNIFORM_DEFAULT(float, StylizedUpgrade, 0.0);
+
+float3 ShadeUpgradeStylized(float3 diffuse, float3 light, float3 worldPos, float3 normal, float level, float3 chromeColor)
+{
+    float tier = saturate((level - 5.0) / 8.0); // +7: 0.25, +9: 0.5, +11: 0.75, +13 and above: 1
+    float3 tint = chromeColor / max(max(chromeColor.r, max(chromeColor.g, chromeColor.b)), 0.05);
+    float facing = saturate(dot(normal, normalize(EyePosition - worldPos)));
+    float edge = pow(1.0 - facing, 2.2);
+    float band = frac(worldPos.z * 0.0045 - ItemMotion.x * 3.0);
+    band = smoothstep(0.86, 1.0, 1.0 - abs(band * 2.0 - 1.0));
+    float pulse = 0.85 + ItemMotion.w * 0.15;
+
+    float3 rgb = diffuse * light * (1.0 + 0.25 * tier);     // a little brighter with the level
+    rgb += tint * diffuse * (0.35 * tier);                  // the glow colour soaks into the part
+    rgb += tint * (edge * (0.35 + 0.95 * tier) * pulse);    // light on the edges
+    rgb += tint * (band * 0.30 * tier);                     // travelling band
+    return rgb;
+}
+
 // Item shading for an already sampled, alpha-tested diffuse colour. The parameters are uniforms for single
 // items and per-vertex data for merged player meshes (BasicColorDrawing_CompositeSkinned).
 float4 ShadeItemCore(float4 diffuse, float3 worldPos, float3 normal, float itemOptionsValue,
@@ -451,6 +473,10 @@ float4 ShadeItemCore(float4 diffuse, float3 worldPos, float3 normal, float itemO
     {
         float lum = ItemPulse.x;
         rgb = diffuse.rgb * light * float3(lum * 0.5, lum * 0.7, lum);
+    }
+    else if (StylizedUpgrade > 0.5)
+    {
+        rgb = ShadeUpgradeStylized(diffuse.rgb, light, worldPos, normal, level, chromeColor);
     }
     else
     {

@@ -45,6 +45,26 @@ namespace Client.Main.Content
             return NormalizePathKey(string.IsNullOrEmpty(folder) ? name : folder + "/" + name);
         }
 
+        // A name can exist twice in a folder, as colour (jpg) and as cut-out (tga): "<name>.jpg.webp" or
+        // "<name>.tga.webp" replaces only that one, "<name>.webp" both.
+        private static bool TryGetRemasterKey(string path, out string key)
+        {
+            key = RemasterKey(path);
+            string kind = Path.GetExtension(path)?.ToLowerInvariant() switch
+            {
+                ".jpg" or ".jpeg" or ".ozj" => ".jpg",
+                ".tga" or ".ozt" => ".tga",
+                _ => null,
+            };
+            if (kind != null && _remasterResources.Value.ContainsKey(key + kind))
+            {
+                key += kind;
+                return true;
+            }
+
+            return _remasterResources.Value.ContainsKey(key);
+        }
+
         private static readonly StraightWebPReader _remasterReader = new();
 
         // Original sizes of the remastered textures (written by tools/texture_remaster.py).
@@ -112,7 +132,7 @@ namespace Client.Main.Content
         public async Task<List<Texture2D>> ReloadRemasteredAsync()
         {
             var replaced = new List<Texture2D>();
-            var keys = _textures.Keys.Where(key => _remasterResources.Value.ContainsKey(RemasterKey(key))).ToList();
+            var keys = _textures.Keys.Where(key => TryGetRemasterKey(key, out _)).ToList();
             foreach (string key in keys)
             {
                 _textureTasks.TryRemove(key, out _);
@@ -214,12 +234,12 @@ namespace Client.Main.Content
 
                 string fullPath = FindTexturePath(dataPath, ext);
                 TextureData data;
-                if (Constants.REMASTERED_TEXTURES &&
-                    _remasterResources.Value.TryGetValue(RemasterKey(path), out string remaster))
+                if (Constants.REMASTERED_TEXTURES && TryGetRemasterKey(path, out string remasterKey))
                 {
+                    string remaster = _remasterResources.Value[remasterKey];
                     using var stream = typeof(TextureLoader).Assembly.GetManifestResourceStream(remaster);
                     data = await _remasterReader.Load(stream).ConfigureAwait(false);
-                    if (data != null && _remasterSizes.Value.TryGetValue(RemasterKey(path), out int[] logical) && logical.Length == 2)
+                    if (data != null && _remasterSizes.Value.TryGetValue(remasterKey, out int[] logical) && logical.Length == 2)
                     {
                         data.LogicalWidth = logical[0];
                         data.LogicalHeight = logical[1];

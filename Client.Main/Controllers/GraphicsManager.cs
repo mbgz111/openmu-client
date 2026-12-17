@@ -119,6 +119,7 @@ namespace Client.Main.Controllers
             _itemTime = _monsterTime = float.NaN;
             ItemMaterialEffect = LoadEffect("ItemMaterial");
             ItemMaterialEffect?.Parameters["GlowColor"]?.SetValue(new Vector3(0.6f, 0.5f, 0.0f));
+            ApplyStylizedItemGlow();
             MonsterMaterialEffect = LoadEffect("MonsterMaterial");
             DynamicLightingEffect = LoadEffect("DynamicLighting");
             BindWorldNoise(DynamicLightingEffect);
@@ -298,6 +299,10 @@ namespace Client.Main.Controllers
             }
             _itemTime = time;
         }
+
+        /// <summary>Passes <see cref="Constants.STYLIZED_ITEM_GLOW"/> to the item shader (after a load or a change).</summary>
+        internal void ApplyStylizedItemGlow() =>
+            ItemMaterialEffect?.Parameters["StylizedUpgrade"]?.SetValue(Constants.STYLIZED_ITEM_GLOW ? 1f : 0f);
 
         internal void SetMonsterAnimation(float time)
         {

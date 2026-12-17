@@ -70,3 +70,7 @@ jobs:
             gh release create demo --prerelease --target "${{ github.sha }}" --title "OPEN-MU demo" --notes "Automatic demo builds. Not for players."
           }
           gh release upload demo "open-mu-client-${{ matrix.name }}.zip" --clobber
+          # The files and the title from before the project was called OPEN-MU.
+          gh release delete-asset demo "trueborn-client-${{ matrix.name }}.zip" --yes 2>$null
+          gh release edit demo --title "OPEN-MU demo" 2>$null
+          exit 0

@@ -471,6 +471,17 @@ namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
             },
             new SettingToggle
             {
+                Label = "New Item Glow",
+                Description = "Upgraded items glow on their edges and keep their texture readable, instead of the classic chrome.",
+                Get = () => Constants.STYLIZED_ITEM_GLOW,
+                Set = v =>
+                {
+                    Constants.STYLIZED_ITEM_GLOW = v;
+                    GraphicsManager.Instance?.ApplyStylizedItemGlow();
+                }
+            },
+            new SettingToggle
+            {
                 Label = "Inventory Camera Zoom",
                 Description = "Opening the inventory in a safe zone moves the camera in to show off the character's equipment.",
                 Get = () => Constants.INVENTORY_CAMERA_SHOWCASE,
