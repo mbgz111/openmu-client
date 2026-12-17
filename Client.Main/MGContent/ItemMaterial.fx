@@ -415,15 +415,16 @@ float3 ShadeUpgradeStylized(float3 diffuse, float3 light, float3 worldPos, float
     float tier = saturate((level - 5.0) / 8.0); // +7: 0.25, +9: 0.5, +11: 0.75, +13 and above: 1
     float3 tint = chromeColor / max(max(chromeColor.r, max(chromeColor.g, chromeColor.b)), 0.05);
     float facing = saturate(dot(normal, normalize(EyePosition - worldPos)));
-    float edge = pow(1.0 - facing, 2.2);
+    float edge = pow(1.0 - facing, 1.8);
     float band = frac(worldPos.z * 0.0045 - ItemMotion.x * 3.0);
-    band = smoothstep(0.86, 1.0, 1.0 - abs(band * 2.0 - 1.0));
+    band = smoothstep(0.80, 1.0, 1.0 - abs(band * 2.0 - 1.0));
     float pulse = 0.85 + ItemMotion.w * 0.15;
+    float3 edgeColor = lerp(tint, float3(1.0, 1.0, 1.0), edge * 0.55); // the rim turns white where it is strongest
 
-    float3 rgb = diffuse * light * (1.0 + 0.25 * tier);     // a little brighter with the level
-    rgb += tint * diffuse * (0.35 * tier);                  // the glow colour soaks into the part
-    rgb += tint * (edge * (0.35 + 0.95 * tier) * pulse);    // light on the edges
-    rgb += tint * (band * 0.30 * tier);                     // travelling band
+    float3 rgb = diffuse * light * (1.0 + 0.25 * tier);         // a little brighter with the level
+    rgb += tint * diffuse * (0.22 * tier);                      // the glow colour soaks into the part
+    rgb += edgeColor * (edge * (0.45 + 1.25 * tier) * pulse);   // light on the edges
+    rgb += tint * (band * 0.45 * tier);                         // travelling band
     return rgb;
 }
 
