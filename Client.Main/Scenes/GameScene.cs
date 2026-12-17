@@ -120,6 +120,7 @@ namespace Client.Main.Scenes
         private Task _firstPresentedFramePreparationTask;
         private LoadingScreenControl _initialLoadingScreen;
         private bool _sceneShellInitialized;
+        private bool _worldLoadErrorReported;
         private Action _pendingWorldActivation;
         private TaskCompletionSource<bool> _pendingWorldActivationCompletion;
         private bool _pendingWorldActivationScheduled;
@@ -1117,6 +1118,17 @@ namespace Client.Main.Scenes
                 var loading = _mapController?.LoadingScreen;
                 _loadingView.Progress = loading?.Progress ?? 0f;
                 _loadingView.StatusText = loading?.Message ?? "Loading...";
+                if (World?.Status == GameControlStatus.Error && loading == null)
+                {
+                    // The world could not be loaded: say so instead of a loading screen that never ends.
+                    _loadingView.StatusText = "The map could not be loaded. Please restart the game.";
+                    if (!_worldLoadErrorReported)
+                    {
+                        _worldLoadErrorReported = true;
+                        _logger?.LogError(World.InitializationError, "World {World} failed to load.", World.GetType().Name);
+                        Console.WriteLine($"[GameScene] World {World.GetType().Name} failed to load: {World.InitializationError}");
+                    }
+                }
                 _loadingView.Visible = true;
                 DrawLoadingView(_loadingView, gameTime);
                 SchedulePendingWorldActivation();

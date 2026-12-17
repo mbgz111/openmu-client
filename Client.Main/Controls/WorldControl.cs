@@ -346,6 +346,11 @@ namespace Client.Main.Controls
         private bool _visibleObjectsNeedCompaction;
         private readonly HashSet<WorldObject> _positionDirtyObjects = [];
         private readonly HashSet<WorldObject> _spatialDirtyObjects = [];
+
+        // Objects finish loading on worker threads, several at once while a world loads, and report their status,
+        // position and visibility from there. The dirty sets and the spatial grid are plain collections: every
+        // change to them takes this lock, and so does the main thread where it reads and clears them.
+        private readonly object _objectStateSync = new();
         private WorldObject[] _dirtyVisibilityScratch = Array.Empty<WorldObject>();
         private byte[] _visibilityResultScratch = Array.Empty<byte>();
         private byte[] _dirtyVisibilityResultScratch = Array.Empty<byte>();
@@ -480,8 +485,11 @@ namespace Client.Main.Controls
                 // Position can change several times while a modular actor updates its root,
                 // equipment and helper transforms. Defer spatial-bucket maintenance so each
                 // root is re-registered at most once before the next culling/query phase.
-                _positionDirtyObjects.Add(obj);
-                _spatialDirtyObjects.Add(obj);
+                lock (_objectStateSync)
+                {
+                    _positionDirtyObjects.Add(obj);
+                    _spatialDirtyObjects.Add(obj);
+                }
             }
             else
             {
@@ -497,7 +505,10 @@ namespace Client.Main.Controls
             // object; re-test it in the next culling pass. Bounds can be computed while content loads on a worker
             // thread: that case is covered by the Ready status change, the culling sets are main-thread only.
             if (sender is WorldObject obj && MuGame.IsMainThread)
-                _positionDirtyObjects.Add(obj);
+            {
+                lock (_objectStateSync)
+                    _positionDirtyObjects.Add(obj);
+            }
         }
 
         private int _worldGeometryVersion;
@@ -529,20 +540,44 @@ namespace Client.Main.Controls
 
             if (obj.Status == GameControlStatus.Ready)
             {
-                _positionDirtyObjects.Add(obj);
-                _spatialDirtyObjects.Add(obj);
+                lock (_objectStateSync)
+                {
+                    _positionDirtyObjects.Add(obj);
+                    _spatialDirtyObjects.Add(obj);
+                }
                 MarkWorldGeometryChanged();
                 return;
             }
 
             if (obj.Status == GameControlStatus.Disposed || obj.Status == GameControlStatus.Error)
+                RunOnMainThread(obj, ForgetObjectState);
+        }
+
+        /// <summary>
+        /// Takes an object which failed to load or was disposed out of the visible list, the dirty sets and the
+        /// spatial grid. Main thread only: the visible list is read there while a frame is drawn.
+        /// </summary>
+        private void ForgetObjectState(WorldObject obj)
+        {
+            if (obj.Status != GameControlStatus.Disposed && obj.Status != GameControlStatus.Error)
+                return;
+
+            lock (_objectStateSync)
             {
                 RemoveVisibleObject(obj);
                 _positionDirtyObjects.Remove(obj);
                 _spatialDirtyObjects.Remove(obj);
                 UnregisterSpatialObject(obj);
-                MarkWorldGeometryChanged();
             }
+            MarkWorldGeometryChanged();
+        }
+
+        private static void RunOnMainThread(WorldObject obj, Action<WorldObject> action)
+        {
+            if (MuGame.IsMainThread)
+                action(obj);
+            else
+                MuGame.ScheduleOnMainThread(() => action(obj), MainThreadDispatcher.WorkPriority.High, "WorldControl.ObjectState");
         }
 
         // --- Lifecycle Methods ---
@@ -702,10 +737,15 @@ namespace Client.Main.Controls
             {
                 int availableSlots = Math.Max(0, MaxConcurrentObjectInitializations - Volatile.Read(ref _activeObjectInitializations));
                 int remainingInitializations = Math.Min(MaxObjectInitializationsPerFrame, availableSlots);
-                while (remainingInitializations > 0 && _objectsToInitialize.Count > 0)
+                while (remainingInitializations > 0)
                 {
-                    var obj = _objectsToInitialize.Dequeue();
-                    _queuedForInitialization.Remove(obj);
+                    WorldObject obj;
+                    lock (_objectStateSync)
+                    {
+                        if (!_objectsToInitialize.TryDequeue(out obj))
+                            break;
+                        _queuedForInitialization.Remove(obj);
+                    }
 
                     // Map placements may have finished loading since they were queued.
                     if (obj.Status != GameControlStatus.NonInitialized || !IsRegisteredRootObject(obj))
@@ -790,9 +830,12 @@ namespace Client.Main.Controls
             _initializationHiddenStates.TryRemove(obj, out _);
             _renderFaults.Remove(obj);
             obj.Hidden = false;
-            RegisterSpatialObject(obj);
-            UpdateSpatialRegistration(obj);
-            _positionDirtyObjects.Add(obj);
+            lock (_objectStateSync)
+            {
+                RegisterSpatialObject(obj);
+                UpdateSpatialRegistration(obj);
+                _positionDirtyObjects.Add(obj);
+            }
 
             if (forceFullVisibilityRebuild || !_hasVisibilitySnapshot)
                 _dirtyVisibleObjects = true;
@@ -908,8 +951,11 @@ namespace Client.Main.Controls
             if (!IsRegisteredRootObject(obj) || obj.Status != GameControlStatus.NonInitialized)
                 return;
 
-            if (_queuedForInitialization.Add(obj))
-                _objectsToInitialize.Enqueue(obj);
+            lock (_objectStateSync)
+            {
+                if (_queuedForInitialization.Add(obj))
+                    _objectsToInitialize.Enqueue(obj);
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1006,7 +1052,8 @@ namespace Client.Main.Controls
             MuGame.ScheduleOnMainThread(() =>
             {
                 _initializationHiddenStates.TryRemove(obj, out _);
-                _queuedForInitialization.Remove(obj);
+                lock (_objectStateSync)
+                    _queuedForInitialization.Remove(obj);
 
                 if (ReferenceEquals(obj.World, this) && Objects.Contains(obj))
                     RemoveObject(obj);
@@ -1213,8 +1260,11 @@ namespace Client.Main.Controls
                 WalkerObjectsById[walker.NetworkId] = walker; // Always update/add
             }
 
-            RegisterSpatialObject(worldObject);
-            _positionDirtyObjects.Add(worldObject);
+            lock (_objectStateSync)
+            {
+                RegisterSpatialObject(worldObject);
+                _positionDirtyObjects.Add(worldObject);
+            }
             MarkWorldGeometryChanged();
             if (worldObject.Status == GameControlStatus.NonInitialized)
                 EnqueueObjectInitialization(worldObject);
@@ -1227,9 +1277,18 @@ namespace Client.Main.Controls
                 return;
 
             if (obj.Hidden)
-                RemoveVisibleObject(obj);
+            {
+                RunOnMainThread(obj, hidden =>
+                {
+                    if (hidden.Hidden)
+                        RemoveVisibleObject(hidden);
+                });
+            }
             else
-                _positionDirtyObjects.Add(obj);
+            {
+                lock (_objectStateSync)
+                    _positionDirtyObjects.Add(obj);
+            }
 
             MarkWorldGeometryChanged();
         }
@@ -1261,13 +1320,16 @@ namespace Client.Main.Controls
             worldObject.WorldBoundsChanged -= Object_WorldBoundsChanged;
             worldObject.StatusChanged -= Object_StatusChanged;
 
-            RemoveVisibleObject(worldObject);
-            _positionDirtyObjects.Remove(worldObject);
-            _spatialDirtyObjects.Remove(worldObject);
-            _queuedForInitialization.Remove(worldObject);
-            _initializationHiddenStates.TryRemove(worldObject, out _);
-            _renderFaults.Remove(worldObject);
-            UnregisterSpatialObject(worldObject);
+            lock (_objectStateSync)
+            {
+                RemoveVisibleObject(worldObject);
+                _positionDirtyObjects.Remove(worldObject);
+                _spatialDirtyObjects.Remove(worldObject);
+                _queuedForInitialization.Remove(worldObject);
+                _initializationHiddenStates.TryRemove(worldObject, out _);
+                _renderFaults.Remove(worldObject);
+                UnregisterSpatialObject(worldObject);
+            }
             MarkWorldGeometryChanged();
         }
 
@@ -2706,31 +2768,37 @@ namespace Client.Main.Controls
 
         private void RebuildSpatialGridFromSnapshot()
         {
-            foreach (var pair in _spatialSectors)
-                pair.Clear();
-
-            _spatialOffGridObjects.Clear();
-            _forceVisibleCandidates.Clear();
-            _spatialObjectSectors.Clear();
-
-            var snapshot = Objects.GetSnapshot();
-            for (int i = 0; i < snapshot.Count; i++)
+            lock (_objectStateSync)
             {
-                RegisterSpatialObject(snapshot[i]);
-            }
+                foreach (var pair in _spatialSectors)
+                    pair.Clear();
 
-            _spatialDirtyObjects.Clear();
+                _spatialOffGridObjects.Clear();
+                _forceVisibleCandidates.Clear();
+                _spatialObjectSectors.Clear();
+
+                var snapshot = Objects.GetSnapshot();
+                for (int i = 0; i < snapshot.Count; i++)
+                {
+                    RegisterSpatialObject(snapshot[i]);
+                }
+
+                _spatialDirtyObjects.Clear();
+            }
         }
 
         private void FlushSpatialUpdates()
         {
-            if (_spatialDirtyObjects.Count == 0)
-                return;
+            lock (_objectStateSync)
+            {
+                if (_spatialDirtyObjects.Count == 0)
+                    return;
 
-            foreach (WorldObject obj in _spatialDirtyObjects)
-                UpdateSpatialRegistration(obj);
+                foreach (WorldObject obj in _spatialDirtyObjects)
+                    UpdateSpatialRegistration(obj);
 
-            _spatialDirtyObjects.Clear();
+                _spatialDirtyObjects.Clear();
+            }
         }
 
         /// <summary>
@@ -2834,7 +2902,8 @@ namespace Client.Main.Controls
             _visibleObjectIndices.Clear();
             VisibleModelSignature = 0;
             _visibleObjectsNeedCompaction = false;
-            _positionDirtyObjects.Clear();
+            lock (_objectStateSync)
+                _positionDirtyObjects.Clear();
 
             var camera = Camera.Instance;
             var camPos = camera.Position;
@@ -2917,9 +2986,17 @@ namespace Client.Main.Controls
 
         private void RefreshDirtyVisibleObjects()
         {
-            int dirtyCount = _positionDirtyObjects.Count;
-            if (dirtyCount == 0)
-                return;
+            int dirtyCount;
+            lock (_objectStateSync)
+            {
+                dirtyCount = _positionDirtyObjects.Count;
+                if (dirtyCount == 0)
+                    return;
+
+                EnsureDirtyVisibilityScratchCapacity(dirtyCount);
+                _positionDirtyObjects.CopyTo(_dirtyVisibilityScratch);
+                _positionDirtyObjects.Clear();
+            }
 
             _cullingStopwatch.Restart();
             var camera = Camera.Instance;
@@ -2928,10 +3005,6 @@ namespace Client.Main.Controls
             float maxViewDistance = camera.ObjectCullDistance;
             float maxDistSq = maxViewDistance * maxViewDistance;
             var frustum = camera.Frustum;
-
-            EnsureDirtyVisibilityScratchCapacity(dirtyCount);
-            _positionDirtyObjects.CopyTo(_dirtyVisibilityScratch);
-            _positionDirtyObjects.Clear();
 
             bool useParallel = Environment.ProcessorCount > 2 &&
                                dirtyCount >= ParallelDirtyRefreshThreshold;
@@ -3329,17 +3402,16 @@ namespace Client.Main.Controls
 
             if (worldObject.Status == GameControlStatus.Ready)
             {
-                _positionDirtyObjects.Add(worldObject);
-                UpdateSpatialRegistration(worldObject);
+                lock (_objectStateSync)
+                {
+                    _positionDirtyObjects.Add(worldObject);
+                    UpdateSpatialRegistration(worldObject);
+                }
                 return;
             }
 
             if (worldObject.Status == GameControlStatus.Disposed || worldObject.Status == GameControlStatus.Error)
-            {
-                RemoveVisibleObject(worldObject);
-                _positionDirtyObjects.Remove(worldObject);
-                UnregisterSpatialObject(worldObject);
-            }
+                RunOnMainThread(worldObject, ForgetObjectState);
         }
     }
 }
