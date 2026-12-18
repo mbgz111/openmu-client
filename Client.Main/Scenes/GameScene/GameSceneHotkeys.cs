@@ -186,6 +186,7 @@ namespace Client.Main.Scenes
             hotkeys.OnKeyPressed(Keys.F, ToggleFriendWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.T, ToggleQuestJournal, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.N, ToggleGensWindow, when: WhenNotUiInput);
+            hotkeys.OnKeyPressed(Keys.F1, ToggleHelp, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.Home, ToggleMuHelperWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.X, ToggleCashShop, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.O, OpenOptions, when: WhenNotUiInput);
@@ -308,6 +309,14 @@ namespace Client.Main.Scenes
         private void ToggleQuestJournal(HotkeyContext context)
         {
             _scene.QuestJournal?.Toggle();
+        }
+
+        private void ToggleHelp(HotkeyContext context)
+        {
+            // Shift+F1 belongs to the graphics switches.
+            if (context.Keyboard.IsKeyDown(Keys.LeftShift) || context.Keyboard.IsKeyDown(Keys.RightShift))
+                return;
+            OriginalHelpWindow.Toggle(_scene);
         }
 
         private void ToggleGensWindow(HotkeyContext context)
