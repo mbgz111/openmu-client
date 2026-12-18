@@ -33,6 +33,9 @@ namespace Client.Main.Controls.UI.Game.Buffs
 
         private bool IsSeason6 => UiThemeManager.CurrentId == UiThemeId.Season6;
 
+        // The game's own row of effects (Original interface); created the first time it is needed.
+        private OriginalBuffList? _original;
+
         public ActiveBuffsPanel(CharacterState characterState, CurrentLocationControl locationControl)
         {
             _characterState = characterState;
@@ -167,6 +170,35 @@ namespace Client.Main.Controls.UI.Game.Buffs
 
             _visibleBuffCount = activeBuffs.Count;
 
+            if (OriginalBuffList.Usable)
+            {
+                if (_original == null)
+                {
+                    _original = new OriginalBuffList();
+                    Controls.Add(_original);
+                }
+
+                foreach (BuffSlotControl slot in _buffSlots)
+                {
+                    slot.Buff = null;
+                    slot.Visible = false;
+                }
+
+                // The row keeps the order in which the effects came, as the server sent them.
+                _original.Visible = true;
+                _original.SetBuffs(sortedBuffs);
+                Point stage = OriginalBuffList.StageSize;
+                ControlSize = new Point(
+                    (int)MathF.Round(stage.X * Gfx.GfxMovie.InterfaceScale),
+                    (int)MathF.Round(stage.Y * Gfx.GfxMovie.InterfaceScale));
+                ViewSize = ControlSize;
+                UpdateAnchorPosition();
+                return;
+            }
+
+            if (_original != null)
+                _original.Visible = false;
+
             for (int i = 0; i < _buffSlots.Count; i++)
             {
                 if (i >= _visibleBuffCount)
@@ -212,6 +244,15 @@ namespace Client.Main.Controls.UI.Game.Buffs
             }
 
             Point virtualSize = UiScaler.VirtualSize;
+            if (OriginalBuffList.Usable)
+            {
+                // Top of the screen, the place between helpful and harmful effects in the middle; the counters
+                // of the file stand a little above the row, so it leaves them room.
+                X = (int)MathF.Round(virtualSize.X / 2f - OriginalBuffList.Middle * Gfx.GfxMovie.InterfaceScale);
+                Y = (int)MathF.Round(24f * Gfx.GfxMovie.InterfaceScale);
+                return;
+            }
+
             Point anchor = _locationControl.GetBuffAnchor(_spacing + 2);
 
             int rightLimit = Math.Max(0, virtualSize.X - ViewSize.X - 8);
