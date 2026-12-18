@@ -12,8 +12,10 @@ namespace Client.Main.Helpers
         private readonly struct QueuedNameplate
         {
             public QueuedNameplate(SpriteFont font, Vector3 screen, string name, float? healthFraction, float renderScale,
-                bool hoverLabel = false)
+                bool hoverLabel = false, bool playerPlate = false, string guildLine = null)
             {
+                PlayerPlate = playerPlate;
+                GuildLine = guildLine;
                 Font = font;
                 Screen = screen;
                 Name = name;
@@ -28,6 +30,8 @@ namespace Client.Main.Helpers
             public float? HealthFraction { get; }
             public float RenderScale { get; }
             public bool HoverLabel { get; }
+            public bool PlayerPlate { get; }
+            public string GuildLine { get; }
         }
 
         // 13 px: an ArialUi size, so the glyphs are drawn 1:1 (scaled glyphs go soft and uneven).
@@ -124,6 +128,18 @@ namespace Client.Main.Helpers
             s_queue.Add(new QueuedNameplate(null, screen, name, null, renderScale, hoverLabel: true));
         }
 
+        /// <summary>
+        /// Queues the name and life bar that stay above the own character in the Original interface (the game's
+        /// "Character Info"). Nothing is drawn for it in the other interfaces.
+        /// </summary>
+        public static void EnqueuePlayerPlate(Vector3 screen, string name, string guildLine, float healthFraction, float renderScale)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return;
+
+            s_queue.Add(new QueuedNameplate(null, screen, name, healthFraction, renderScale, playerPlate: true, guildLine: guildLine));
+        }
+
         /// <param name="targetScale">Size of the target drawn into relative to the scene target the positions were
         /// projected in (1 / render scale when drawn on the window).</param>
         public static void FlushQueuedNameplates(SpriteBatch spriteBatch, float targetScale = 1f)
@@ -158,7 +174,11 @@ namespace Client.Main.Helpers
                     {
                         // Original interface: names without a box and the health bar of the game's own file.
                         var at = new Vector2(screen.X, screen.Y);
-                        if (entry.HoverLabel)
+                        if (entry.PlayerPlate)
+                        {
+                            Client.Main.Controls.UI.Gfx.GfxOverhead.DrawPlayer(spriteBatch, at, entry.GuildLine, entry.Name, entry.HealthFraction ?? 1f);
+                        }
+                        else if (entry.HoverLabel)
                         {
                             s_originalLine[0] = (entry.Name, new Color(176, 224, 230));
                             Client.Main.Controls.UI.Gfx.GfxOverhead.DrawName(spriteBatch, at, s_originalLine);
@@ -171,6 +191,9 @@ namespace Client.Main.Helpers
 
                         continue;
                     }
+
+                    if (entry.PlayerPlate)
+                        continue;   // only the Original interface has it
 
                     if (entry.HoverLabel)
                     {

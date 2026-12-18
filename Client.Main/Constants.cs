@@ -52,6 +52,10 @@ namespace Client.Main
 
         // Debug / UI flags
         public static bool SHOW_DEBUG_PANEL;
+        /// <summary>Name and life bar always shown above the own character (Original interface, the game's "Character Info").</summary>
+        public static bool SHOW_CHARACTER_INFO = true;
+        /// <summary>Life bars above the monsters that were hit (the game's "Monster Info").</summary>
+        public static bool SHOW_MONSTER_INFO = true;
         public static bool DRAW_BOUNDING_BOXES;
         public static bool DRAW_BOUNDING_BOXES_INTERACTIVES;
         public static bool ENABLE_LOW_QUALITY_SWITCH;

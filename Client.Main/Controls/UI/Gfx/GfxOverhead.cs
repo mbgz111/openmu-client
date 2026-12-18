@@ -30,6 +30,7 @@ namespace Client.Main.Controls.UI.Gfx
         private const float StoreWidth = 146f, StoreHeight = 80f;
         private const float ChatWidth = 218f;
         private const float ItemBoxWidth = 158f, ItemBoxHeight = 96f;
+        private static readonly Color OwnNameColor = new(200, 255, 0);
 
         private static bool? _available;
         private static GfxMovie? _movie;
@@ -198,6 +199,32 @@ namespace Client.Main.Controls.UI.Gfx
             using SpriteBatchScope scope = TextScope(spriteBatch);
             OrnateDraw.Text(spriteBatch, name, UiScaler.SnapToPixel(new Vector2(at.X - size.X / 2f, corner.Y + 3f)), FontSize, color, 1f);
             return true;
+        }
+
+        /// <summary>
+        /// Name (with the guild line above it, if any) and life bar of the own character, the bar just above
+        /// <paramref name="anchor"/> (window pixels).
+        /// </summary>
+        public static void DrawPlayer(SpriteBatch spriteBatch, Vector2 anchor, string? guildLine, string name, float health)
+        {
+            if (!Ready)
+                return;
+
+            Vector2 at = ToVirtual(anchor);
+            Vector2 bar = LifeBarSize;
+            float bottom = at.Y;
+            if (DrawLifeBar(spriteBatch, new Vector2(at.X - bar.X / 2f, at.Y - bar.Y), health))
+                bottom = at.Y - bar.Y - 1f;
+
+            using SpriteBatchScope scope = TextScope(spriteBatch);
+            Vector2 size = OrnateDraw.Measure(name, FontSize);
+            float y = bottom - MathF.Ceiling(size.Y);
+            Outlined(spriteBatch, name, new Vector2(at.X - size.X / 2f, y), OwnNameColor);
+            if (!string.IsNullOrEmpty(guildLine))
+            {
+                Vector2 guildSize = OrnateDraw.Measure(guildLine, FontSize);
+                Outlined(spriteBatch, guildLine, new Vector2(at.X - guildSize.X / 2f, y - MathF.Ceiling(guildSize.Y) - 1f), OwnNameColor);
+            }
         }
 
         /// <summary>Size of the life bar of <see cref="DrawLifeBar"/> in virtual units.</summary>

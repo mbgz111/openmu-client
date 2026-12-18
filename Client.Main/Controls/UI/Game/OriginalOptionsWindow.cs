@@ -30,7 +30,7 @@ namespace Client.Main.Controls.UI.Game
         private static bool? _available;
         private static OriginalOptionsWindow? _instance;
 
-        private readonly GfxWindowButton _whisper, _music, _mute;
+        private readonly GfxWindowButton _whisper, _music, _mute, _characterInfo, _monsterInfo;
         private readonly GfxWindowButton[] _effects = new GfxWindowButton[EffectSteps];
 
         private OriginalOptionsWindow()
@@ -44,8 +44,8 @@ namespace Client.Main.Controls.UI.Game
             // Not in this client yet: shown, but grey.
             AddButton("cbAutoAttack", Text(386, "Automatic Attack"), null).Enabled = false;
             AddButton("cbSlideHelp", Text(919, "Slide Help"), null).Enabled = false;
-            AddButton("cbCharacterInfo", "Character Info", null).Enabled = false;
-            AddButton("cbMonsterInfo", "Monster Info", null).Enabled = false;
+            _characterInfo = AddButton("cbCharacterInfo", "Character Info", () => ToggleInfo(character: true));
+            _monsterInfo = AddButton("cbMonsterInfo", "Monster Info", () => ToggleInfo(character: false));
 
             // The game's line (387, "Beep sound for whispering") is too long for the box of this file.
             _whisper = AddButton("cbWhisper", "Whisper Sound", ToggleWhisper);
@@ -148,6 +148,15 @@ namespace Client.Main.Controls.UI.Game
             _ = MuGame.Network?.GetCharacterService()?.SendSaveKeyConfigurationAsync(config.ToBytes());
         }
 
+        private static void ToggleInfo(bool character)
+        {
+            if (character)
+                Constants.SHOW_CHARACTER_INFO = !Constants.SHOW_CHARACTER_INFO;
+            else
+                Constants.SHOW_MONSTER_INFO = !Constants.SHOW_MONSTER_INFO;
+            SettingsPersistence.Save();
+        }
+
         private static void ToggleMusic()
         {
             Constants.BACKGROUND_MUSIC = !Constants.BACKGROUND_MUSIC;
@@ -195,6 +204,8 @@ namespace Client.Main.Controls.UI.Game
         protected override void OnBeforeDraw()
         {
             _whisper.Selected = WhisperSound;
+            _characterInfo.Selected = Constants.SHOW_CHARACTER_INFO;
+            _monsterInfo.Selected = Constants.SHOW_MONSTER_INFO;
             _music.Selected = Constants.BACKGROUND_MUSIC;
             _mute.Selected = !Constants.SOUND_EFFECTS;
 

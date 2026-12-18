@@ -499,6 +499,20 @@ namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
                     SettingsActions.ApplyDebugPanelSetting();
                 }
             },
+            new SettingToggle
+            {
+                Label = "Character Info",
+                Description = "Original interface: always show the name and life bar above your own character.",
+                Get = () => Constants.SHOW_CHARACTER_INFO,
+                Set = v => Constants.SHOW_CHARACTER_INFO = v
+            },
+            new SettingToggle
+            {
+                Label = "Monster Info",
+                Description = "Show a life bar above the monsters you have hit.",
+                Get = () => Constants.SHOW_MONSTER_INFO,
+                Set = v => Constants.SHOW_MONSTER_INFO = v
+            },
         };
 
         private static List<SettingOption> BuildPerformance() => new()

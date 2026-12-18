@@ -168,6 +168,26 @@ namespace Client.Main.Objects.Player
         {
             var guilds = _networkManager?.GetGuildManager();
             var charState = _networkManager?.GetCharacterState();
+            if (IsMainWalker && Constants.SHOW_CHARACTER_INFO && charState != null && !string.IsNullOrEmpty(Name)
+                && Client.Main.Controls.UI.Gfx.GfxOverhead.Ready)
+            {
+                // Original interface: the own name and life bar stay above the head (the game's "Character Info").
+                if (Client.Main.Helpers.OverheadNameplateRenderer.TryProject(BoundingBoxWorld, 20f, out Vector3 own))
+                {
+                    string ownGuild = null;
+                    if (guilds != null && guilds.TryGetPlayerGuild(charState.Id, out var mine, out var myRole) && mine != null)
+                    {
+                        string myRoleName = GuildManager.GetRoleName(myRole);
+                        ownGuild = myRoleName.Length > 0 ? $"[{mine.Name}] {myRoleName}" : $"[{mine.Name}]";
+                    }
+
+                    float life = charState.MaximumHealth > 0 ? Math.Clamp(charState.CurrentHealth / (float)charState.MaximumHealth, 0f, 1f) : 0f;
+                    Client.Main.Helpers.OverheadNameplateRenderer.EnqueuePlayerPlate(own, Name, ownGuild, life, Constants.RENDER_SCALE);
+                }
+
+                return;
+            }
+
             if (guilds == null || charState == null)
             {
                 base.DrawHoverName();
