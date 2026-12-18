@@ -45,6 +45,8 @@ namespace Client.Main.Controls.UI.Game.Friends
         /// <summary>Size of the texts of the file (12 stage pixels) on screen, as the game's own windows draw them.</summary>
         protected const float OriginalTextSize = 12f * GfxMovie.InterfaceScale * 0.86f;
 
+        private const float GameChromeTextScale = 0.78f;
+
         protected MessengerWindowBase(int width, int height)
         {
             AutoViewSize = false;
@@ -390,10 +392,14 @@ namespace Client.Main.Controls.UI.Game.Friends
                 PlayerShopUi.DrawWindow(sb, DisplayRectangle, Alpha);
                 PlayerShopUi.DrawHeader(sb, Translate(new Rectangle(0, 0, WindowWidth, HeaderHeight)), Title, Subtitle, Alpha);
                 PlayerShopUi.DrawCloseButton(sb, Translate(CloseLocal), _closeHovered, Alpha);
+
+                // Inside the frame of the game the words have the size of the game's own windows.
+                PlayerShopUi.TextScale = PlayerShopUi.GameChrome ? GameChromeTextScale : 1f;
                 DrawContent(sb, gameTime);
             }
             finally
             {
+                PlayerShopUi.TextScale = 1f;
                 scope?.Dispose();
             }
 
@@ -402,10 +408,12 @@ namespace Client.Main.Controls.UI.Game.Friends
             var overlay = PlayerShopUi.BeginUiBatch();
             try
             {
+                PlayerShopUi.TextScale = PlayerShopUi.GameChrome ? GameChromeTextScale : 1f;
                 DrawOverlay(sb, gameTime);
             }
             finally
             {
+                PlayerShopUi.TextScale = 1f;
                 overlay?.Dispose();
             }
         }

@@ -143,14 +143,28 @@ namespace Client.Main.Controls.UI.Game.Inventory
 
         // ─────────────────────────────── Text ───────────────────────────────
 
+        /// <summary>
+        /// Scale of the texts while a leftover window is drawn inside the game's own frame, where the words are
+        /// smaller than in the client's own windows. 1 everywhere else.
+        /// </summary>
+        public static float TextScale { get; set; } = 1f;
+
         public static Vector2 Measure(string text, float size)
         {
+            size *= TextScale;
             var font = GraphicsManager.GetUiFont(size, out float scale);
             return font == null || string.IsNullOrEmpty(text) ? Vector2.Zero : font.MeasureString(text) * scale;
         }
 
         public static void DrawText(SpriteBatch sb, string text, Vector2 position, Color color, float size, float alpha = 1f, bool shadow = true)
         {
+            if (TextScale != 1f)
+            {
+                // Smaller words stay in the middle of the line they were placed for.
+                position.Y += size * (1f - TextScale) * 0.55f;
+                size *= TextScale;
+            }
+
             var font = GraphicsManager.GetUiFont(size, out float scale);
             if (font == null || string.IsNullOrEmpty(text)) return;
             position = new Vector2(MathF.Round(position.X), MathF.Round(position.Y));
@@ -162,7 +176,8 @@ namespace Client.Main.Controls.UI.Game.Inventory
         public static void DrawTextCentered(SpriteBatch sb, string text, Rectangle area, Color color, float size, float alpha = 1f)
         {
             var measured = Measure(text, size);
-            DrawText(sb, text, new Vector2(area.X + (area.Width - measured.X) / 2f, area.Y + (area.Height - measured.Y) / 2f), color, size, alpha);
+            float lineOffset = TextScale != 1f ? size * (1f - TextScale) * 0.55f : 0f;
+            DrawText(sb, text, new Vector2(area.X + (area.Width - measured.X) / 2f, area.Y + (area.Height - measured.Y) / 2f - lineOffset), color, size, alpha);
         }
 
         /// <summary>Shortens text with an ellipsis so it fits in <paramref name="maxWidth"/> pixels.</summary>
@@ -179,11 +194,39 @@ namespace Client.Main.Controls.UI.Game.Inventory
 
         // ─────────────────────────────── Chrome ───────────────────────────────
 
-        public static void DrawWindow(SpriteBatch sb, Rectangle rect, float alpha) => OrnateDraw.Window(sb, rect, alpha);
+        /// <summary>True when the leftover windows of the client are drawn with the game's own window art.</summary>
+        public static bool GameChrome => Client.Main.Controls.UI.Gfx.GfxChrome.Ready;
+
+        public static void DrawWindow(SpriteBatch sb, Rectangle rect, float alpha)
+        {
+            if (GameChrome)
+                Client.Main.Controls.UI.Gfx.GfxChrome.DrawWindow(sb, rect, alpha);
+            else
+                OrnateDraw.Window(sb, rect, alpha);
+        }
 
         /// <summary>Gold title (and muted subtitle) centred in the header, with an ornamental divider under it.</summary>
         public static void DrawHeader(SpriteBatch sb, Rectangle header, string title, string? subtitle, float alpha)
         {
+            if (GameChrome)
+            {
+                // The frame of the game has its own line under the title: gold title, grey line of state below it.
+                float size = Client.Main.Controls.UI.Gfx.GfxChrome.TextSize;
+                title = Client.Main.Controls.UI.Gfx.GfxChrome.Caption(title);
+                string shown = Ellipsize(title, size, header.Width - 60);
+                Vector2 measure = OrnateDraw.Measure(shown, size);
+                float top = header.Y + (subtitle != null ? 7 : 13);
+                OrnateDraw.Text(sb, shown, new Vector2(header.Center.X - measure.X / 2f, top), size, Client.Main.Controls.UI.Gfx.GfxChrome.Gold, alpha);
+                if (subtitle != null)
+                {
+                    string state = Ellipsize(subtitle, size, header.Width - 60);
+                    Vector2 stateSize = OrnateDraw.Measure(state, size);
+                    OrnateDraw.Text(sb, state, new Vector2(header.Center.X - stateSize.X / 2f, top + measure.Y + 1), size, Client.Main.Controls.UI.Gfx.GfxChrome.Dim, alpha);
+                }
+
+                return;
+            }
+
             const float titleSize = 15f, subtitleSize = 12f;
             float maxWidth = header.Width - 84;
             title = Ellipsize(title, titleSize, maxWidth);
@@ -203,11 +246,23 @@ namespace Client.Main.Controls.UI.Game.Inventory
         }
 
         public static void DrawCloseButton(SpriteBatch sb, Rectangle rect, bool hovered, float alpha)
-            => OrnateWidgets.CloseButton(sb, rect, hovered, alpha);
+        {
+            if (GameChrome)
+                Client.Main.Controls.UI.Gfx.GfxChrome.DrawClose(sb, rect, hovered, alpha);
+            else
+                OrnateWidgets.CloseButton(sb, rect, hovered, alpha);
+        }
 
         /// <summary>Recessed panel (summaries, editor area); the colour argument is kept for callers and ignored.</summary>
         public static void DrawPanel(SpriteBatch sb, Rectangle rect, Color background, float alpha)
         {
+            if (GameChrome && Client.Main.Controls.UI.Gfx.GfxTooltip.Ready)
+            {
+                // The text box of the game, as its own windows use for lists and notes.
+                Client.Main.Controls.UI.Gfx.GfxTooltip.DrawFrame(sb, rect, alpha);
+                return;
+            }
+
             OrnateDraw.Inset(sb, rect, alpha, 0.4f);
             UiDrawHelper.DrawBorder(sb, new Rectangle(rect.X - 1, rect.Y - 1, rect.Width + 2, rect.Height + 2), OrnateItemUi.Rim * (0.8f * alpha));
         }
@@ -227,6 +282,13 @@ namespace Client.Main.Controls.UI.Game.Inventory
         /// <summary>Ornate button: the crimson plate for positive actions (open, confirm), the bronze one for the rest.</summary>
         public static void DrawButton(SpriteBatch sb, Rectangle rect, string text, bool hovered, bool enabled, Color accent, float alpha, float textSize = 13f)
         {
+            if (GameChrome)
+            {
+                bool pressed = hovered && MuGame.Instance.UiMouseState.LeftButton == Microsoft.Xna.Framework.Input.ButtonState.Pressed;
+                Client.Main.Controls.UI.Gfx.GfxChrome.DrawButton(sb, rect, text, hovered, enabled, alpha, pressed);
+                return;
+            }
+
             var state = new WidgetState(Hover: hovered, Disabled: !enabled);
             if (accent == ModernHudTheme.Success)
                 OrnateWidgets.PrimaryButton(sb, rect, text, state, alpha);
