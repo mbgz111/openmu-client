@@ -397,6 +397,7 @@ namespace Client.Main.Scenes
             Controls.Add(_miniMap);
             _partyPanel = new PartyPanelControl();
             Controls.Add(_partyPanel);
+            Controls.Add(new OriginalPartyFrame());
 
             _fpsLabel = new LabelControl
             {

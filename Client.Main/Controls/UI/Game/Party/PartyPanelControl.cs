@@ -65,6 +65,13 @@ namespace Client.Main.Controls.UI.Game.Party
             }
             Controls.Clear();
 
+            // The Original interface shows the party with the list of the game data.
+            if (OriginalPartyFrame.Usable)
+            {
+                Visible = false;
+                return;
+            }
+
             var members = _partyManager.GetPartyMembers();
             _logger.LogDebug("Party contains {Count} members.", members.Count);
 
