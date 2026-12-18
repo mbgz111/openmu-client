@@ -31,6 +31,7 @@ namespace Client.Main.Controls.UI.Game.Hud
         // shop, character, inventory | quest, community, system
         private static readonly string[] OriginalButtonNames = { "_btIngameShop", "_btCharacterInfo", "_btInventory", "_btQuest", "_btCommunity", "_btSystem" };
         private static readonly string[] OriginalButtonKeys = { "X", "C", "I", "T", "F", "Esc" };
+        private const int FriendsButton = 4;
         private static readonly string[] OriginalButtonHints = { "Shop", "Character", "Inventory", "Quest", "Friends", "System" };
 
         private GfxMovie? _original;
@@ -225,13 +226,18 @@ namespace Client.Main.Controls.UI.Game.Hud
             Point pointer = PointerForHitTest(mouse.Position);
             bool pressed = mouse.LeftButton == ButtonState.Pressed;
 
+            // Unread letters: the friends button of the bar blinks, as the game's own bar tells of new mail.
+            bool mail = (MuGame.Network?.GetFriendManager()?.UnreadLetterCount ?? 0) > 0;
+            bool mailLit = mail && Environment.TickCount64 / 500 % 2 == 0;
+
             _originalHoverButton = -1;
             for (int i = 0; i < _originalButtonRects.Length; i++)
             {
                 bool over = _originalButtonRects[i].Contains(pointer);
                 if (over)
                     _originalHoverButton = i;
-                _originalButtons[i]?.GotoLabel(over ? (pressed ? "down" : "over") : "up");
+                bool lit = over || (i == FriendsButton && mailLit);
+                _originalButtons[i]?.GotoLabel(lit ? (over && pressed ? "down" : "over") : "up");
             }
 
             _originalHoverPage = -1;

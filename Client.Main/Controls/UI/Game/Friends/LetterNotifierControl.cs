@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using Client.Main.Controllers;
+using Client.Main.Controls.UI;
 using Client.Main.Controls.UI.Game.Common;
 using Client.Main.Controls.UI.Game.Inventory;
 using Client.Main.Core.Client;
@@ -47,7 +48,8 @@ namespace Client.Main.Controls.UI.Game.Friends
             base.Update(gameTime);
             int unread = _friends.UnreadLetterCount;
             if (unread == 0) _alert = false;
-            Visible = unread > 0;
+            // With the game's own interface the friends button of the bar tells of new mail instead.
+            Visible = unread > 0 && UiThemeManager.CurrentId != UiThemeId.Original;
             if (!Visible) return;
 
             var mouse = MuGame.Instance.UiMouseState;
