@@ -445,10 +445,10 @@ namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
             {
                 Label = "Interface Style",
                     Persist = false,
-                Description = "Modern is the original interface. Classic uses the alternate HUD, windows and assets.",
-                Choices = new[] { "Modern", "Classic" },
-                GetIndex = () => UiThemeManager.CurrentId == UiThemeId.Classic ? 1 : 0,
-                SetIndex = i => UiThemeManager.SetTheme(i == 1 ? UiThemeId.Classic : UiThemeId.Modern)
+                Description = "Original is the game's own interface, drawn from the game data. Modern and Classic are the client's alternate interfaces.",
+                Choices = new[] { "Original", "Modern", "Classic" },
+                GetIndex = () => UiThemeManager.CurrentId switch { UiThemeId.Original => 0, UiThemeId.Classic => 2, _ => 1 },
+                SetIndex = i => UiThemeManager.SetTheme(i switch { 0 => UiThemeId.Original, 2 => UiThemeId.Classic, _ => UiThemeId.Modern })
             },
             new SettingHeader { Label = "Movement & Camera" },
             new SettingToggle

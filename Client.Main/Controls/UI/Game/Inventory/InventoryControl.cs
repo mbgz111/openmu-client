@@ -27,7 +27,7 @@ using Client.Main.Controls.UI.Ornate;
 
 namespace Client.Main.Controls.UI.Game.Inventory
 {
-    public class InventoryControl : UIControl, IUiTexturePreloadable
+    public partial class InventoryControl : UIControl, IUiTexturePreloadable
     {
         private const string LayoutJsonResource = "Client.Main.Controls.UI.Game.Layouts.InventoryLayout.json";
         private const string TextureRectJsonResource = "Client.Main.Controls.UI.Game.Layouts.InventoryRect.json";
@@ -51,8 +51,8 @@ namespace Client.Main.Controls.UI.Game.Inventory
         // WINDOW DIMENSIONS - REDESIGNED
         // ═══════════════════════════════════════════════════════════════
         private static bool IsSeason6 => UiThemeManager.CurrentId == UiThemeId.Season6;
-        private static int WINDOW_WIDTH => IsSeason6 ? Hud.InventoryLayout.PanelW : 396;
-        private static int WINDOW_HEIGHT => IsSeason6 ? Hud.InventoryLayout.PanelH : 700;
+        private static int WINDOW_WIDTH => IsOriginal ? OriginalWidth : IsSeason6 ? Hud.InventoryLayout.PanelW : 396;
+        private static int WINDOW_HEIGHT => IsOriginal ? OriginalHeight : IsSeason6 ? Hud.InventoryLayout.PanelH : 700;
 
         private static int HEADER_HEIGHT => IsSeason6 ? Hud.InventoryLayout.DragBarH : 52;
         private const int SECTION_SPACING = 16;
@@ -283,7 +283,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
             Interactive = true;
             Visible = false;
             Align = ControlAlign.VerticalCenter | ControlAlign.Right;
-            Scale = WindowScale;
+            Scale = IsOriginal ? OriginalWindowScale : WindowScale;
 
             _itemGrid = new InventoryItem[Columns, Rows];
             _pickedItemRenderer = new PickedItemRenderer();
@@ -558,6 +558,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
         public override void Update(GameTime gameTime)
         {
             _currentGameTime = gameTime;
+            EnsureOriginalMovie();
 
             bool isTyping = Scene?.IsTextInputActive == true;
 
@@ -715,7 +716,11 @@ namespace Client.Main.Controls.UI.Game.Inventory
                        GraphicsManager.GetQualityLinearSamplerState(),
                        transform: UiScaler.SpriteTransform))
             {
-                if (!IsSeason6)
+                if (IsOriginal)
+                {
+                    DrawOriginalFrame(spriteBatch);
+                }
+                else if (!IsSeason6)
                 {
                     // Ornate frame drawn directly: its corner ornaments and title wings reach past the window edge.
                     DrawOrnateFrame(spriteBatch);
@@ -731,8 +736,11 @@ namespace Client.Main.Controls.UI.Game.Inventory
                     DrawEquipHighlights(spriteBatch);
                 DrawInventoryItems(spriteBatch);
                 DrawEquippedItems(spriteBatch);
-                DrawChrome(spriteBatch);
-                DrawTexts(spriteBatch);
+                if (!IsOriginal)
+                {
+                    DrawChrome(spriteBatch);
+                    DrawTexts(spriteBatch);
+                }
             }
 
             using (new SpriteBatchScope(
@@ -762,6 +770,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
         protected override void OnThemeChanged(UiThemeChangedEventArgs e)
         {
             base.OnThemeChanged(e);
+            Scale = IsOriginal ? OriginalWindowScale : WindowScale;
             ControlSize = new Point(WINDOW_WIDTH, WINDOW_HEIGHT);
             ViewSize = ControlSize;
             BuildLayoutMetrics();
@@ -879,6 +888,12 @@ namespace Client.Main.Controls.UI.Game.Inventory
 
         private void BuildLayoutMetrics()
         {
+            if (IsOriginal)
+            {
+                BuildOriginalLayout();
+                return;
+            }
+
             BuildEquipSlots();
 
             if (IsSeason6)
@@ -2389,7 +2404,11 @@ namespace Client.Main.Controls.UI.Game.Inventory
                     item.Definition.Width * INVENTORY_SQUARE_WIDTH,
                     item.Definition.Height * INVENTORY_SQUARE_HEIGHT);
 
-                if (!IsSeason6)
+                if (IsOriginal)
+                {
+                    // The game's own window shows the item on the bare cells.
+                }
+                else if (!IsSeason6)
                 {
                     OrnateItemUi.ItemBacking(spriteBatch, itemRect, OrnateRarity(item), Alpha);
                 }
@@ -2428,7 +2447,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 }
 
                 // Level indicator
-                if (item.Details.Level > 0)
+                if (item.Details.Level > 0 && !IsOriginal)
                 {
                     ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, pixel, font, itemRect, item.Details.Level,
                                        lvl => lvl >= 9 ? Theme.Danger :
@@ -2462,6 +2481,10 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 if (itemTexture != null)
                 {
                     spriteBatch.Draw(itemTexture, itemRect, Color.White);
+                }
+                else if (IsOriginal)
+                {
+                    // The slot keeps its engraved picture until the preview is ready.
                 }
                 else if (!IsSeason6)
                 {

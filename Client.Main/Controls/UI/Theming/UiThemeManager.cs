@@ -16,6 +16,9 @@ public enum UiThemeId
     Modern,
     Classic,
 
+    /// <summary>The game's own interface, drawn from the layout files and atlases of the game data.</summary>
+    Original,
+
     // Kept as a source-compatible alias for older integrations. Configuration parsing
     // also accepts "Season6" and maps it to the Classic theme.
     Season6 = Classic
@@ -184,6 +187,8 @@ public static class UiThemeManager
     private static readonly ConcurrentDictionary<string, Lazy<Task<Texture2D?>>> _textureTasks = new();
     private static readonly UiThemeDefinition _modern = CreateModernDefinition();
     private static readonly UiThemeDefinition _classic = CreateClassicDefinition();
+    private static readonly UiThemeDefinition _original = new(
+        UiThemeId.Original, "Original", _modern.Palette, _modern.Metrics, new Dictionary<UiThemeAsset, string>());
     private static UiThemeDefinition _current = _modern;
     private static Action<UiThemeId>? _persist;
 
@@ -191,7 +196,7 @@ public static class UiThemeManager
 
     public static UiThemeDefinition Current => _current;
     public static UiThemeId CurrentId => _current.Id;
-    public static IReadOnlyList<UiThemeDefinition> AvailableThemes { get; } = new[] { _modern, _classic };
+    public static IReadOnlyList<UiThemeDefinition> AvailableThemes { get; } = new[] { _original, _modern, _classic };
 
     public static void ConfigurePersistence(Action<UiThemeId> persist)
     {
@@ -215,6 +220,9 @@ public static class UiThemeManager
     {
         switch (value?.Trim().ToLowerInvariant())
         {
+            case "original":
+                theme = UiThemeId.Original;
+                return true;
             case "modern":
                 theme = UiThemeId.Modern;
                 return true;
@@ -255,7 +263,7 @@ public static class UiThemeManager
 
         // Classic controls are instantiated once so a live switch does not duplicate UI
         // trees. Their dedicated assets must nevertheless remain completely cold in Modern.
-        if (CurrentId == UiThemeId.Modern && IsClassicPath(path))
+        if (CurrentId != UiThemeId.Classic && IsClassicPath(path))
             return Task.FromResult<Texture2D?>(null);
 
         string key = $"{CurrentId}:{Normalize(path)}:{Normalize(fallbackPath)}";
@@ -331,7 +339,8 @@ public static class UiThemeManager
         return null;
     }
 
-    private static UiThemeDefinition GetDefinition(UiThemeId id) => id == UiThemeId.Classic ? _classic : _modern;
+    private static UiThemeDefinition GetDefinition(UiThemeId id) =>
+        id == UiThemeId.Classic ? _classic : id == UiThemeId.Original ? _original : _modern;
 
     private static string Normalize(string? path) =>
         string.IsNullOrWhiteSpace(path) ? string.Empty : path.Trim().Replace('\\', '/').ToLowerInvariant();

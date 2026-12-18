@@ -51,10 +51,18 @@ namespace Client.Main.Controls.UI.Game.Hud
         private void RefreshLayout()
         {
             Point virtualSize = UiScaler.VirtualSize;
-            if (virtualSize == _lastVirtualSize)
+            bool original = IsOriginalRenderer;
+            if (virtualSize == _lastVirtualSize && original == _layoutOriginal)
                 return;
 
             _lastVirtualSize = virtualSize;
+            _layoutOriginal = original;
+            if (original)
+            {
+                RefreshOriginalLayout(virtualSize);
+                return;
+            }
+
             _ = OrnateAssets.PreloadAsync(FramePreload);
 
             int vw = virtualSize.X;

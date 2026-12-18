@@ -161,6 +161,6 @@ namespace Client.Main.Configuration
 
     public class UiSettings
     {
-        public string Theme { get; set; } = "Modern";
+        public string Theme { get; set; } = "Original";
     }
 }
