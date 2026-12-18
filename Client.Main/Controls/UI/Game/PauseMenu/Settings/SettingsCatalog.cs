@@ -295,17 +295,13 @@ namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
                 Get = () => Constants.SUN_ENABLED,
                 Set = v => Constants.SUN_ENABLED = v
             },
-            new SettingToggle
+            new SettingChoice
             {
-                Label = "Day-Night Cycle",
-                Description = "Move the sun with the real-world clock.",
-                Get = () => Constants.ENABLE_DAY_NIGHT_CYCLE,
-                Set = v =>
-                {
-                    Constants.ENABLE_DAY_NIGHT_CYCLE = v;
-                    if (!v)
-                        SunCycleManager.ResetToDefault();
-                }
+                Label = "Time of Day",
+                Description = "Light of the open-air maps: the game clock (morning, day, sunset, night in turn), one hour that stays, or the classic daylight.",
+                Choices = new[] { "Always Day", "Cycle", "Morning", "Noon", "Sunset", "Night" },
+                GetIndex = () => (int)SunCycleManager.Mode,
+                SetIndex = i => SunCycleManager.Mode = (TimeOfDayMode)Math.Clamp(i, 0, 5)
             },
             new SettingChoice
             {

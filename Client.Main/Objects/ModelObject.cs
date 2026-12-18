@@ -40,7 +40,7 @@ namespace Client.Main.Objects
         private static readonly Vector3 _greenHighlight = new Vector3(0, 1, 0);
         private static readonly Vector3 _maxValueVector = new Vector3(float.MaxValue);
         private static readonly Vector3 _minValueVector = new Vector3(float.MinValue);
-        private static readonly Vector3 _sunColor = new Vector3(1f, 0.95f, 0.85f);
+        private static Vector3 _sunColor => SunCycleManager.LightColor;
 
         // Cache common graphics states to avoid repeated property access
         private static readonly RasterizerState _cullClockwise = RasterizerState.CullClockwise;

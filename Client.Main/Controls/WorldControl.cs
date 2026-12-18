@@ -270,6 +270,28 @@ namespace Client.Main.Controls
             glow.Vignette = 0.22f;
             if (mapGrade)
                 ConfigureWorldGlow(glow);
+            _gradeTint = glow.Tint;
+            _gradeLift = glow.Lift;
+            _gradeSaturation = glow.Saturation;
+            _glowIntensity ??= glow.Intensity;
+        }
+
+        /// <summary>True for the worlds under an open sky that are lit by the hour of the game clock.</summary>
+        public virtual bool HasTimeOfDay => false;
+
+        private Vector3 _gradeTint = Vector3.One, _gradeLift;
+        private float _gradeSaturation = 1f;
+        private float? _glowIntensity;
+
+        /// <summary>The colours of the hour on top of this world's own grade (<see cref="Graphics.SunCycleManager"/>).</summary>
+        private void ApplyTimeOfDayGrade(Graphics.SceneBloom glow)
+        {
+            bool hour = HasTimeOfDay && Graphics.SunCycleManager.Active;
+            glow.Tint = hour ? _gradeTint * Graphics.SunCycleManager.GradeTint : _gradeTint;
+            glow.Lift = hour ? _gradeLift + Graphics.SunCycleManager.GradeLift : _gradeLift;
+            glow.Saturation = hour ? _gradeSaturation * Graphics.SunCycleManager.GradeSaturation : _gradeSaturation;
+            if (_glowIntensity is { } intensity)
+                glow.Intensity = hour ? intensity * Graphics.SunCycleManager.GlowMultiplier : intensity;
         }
 
         private Graphics.ScreenSpaceAO _ssao;
@@ -320,6 +342,7 @@ namespace Client.Main.Controls
 
             var glow = WorldGlow;
             ApplyWorldGrade(glow);
+            ApplyTimeOfDayGrade(glow);
             PrepareAmbientOcclusion(glow);
             _worldGlowActive = glow.Begin(GraphicsDevice, SceneClearColor, Constants.MSAA_SAMPLES);
         }

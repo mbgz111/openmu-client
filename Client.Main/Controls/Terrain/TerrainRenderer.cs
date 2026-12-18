@@ -1345,7 +1345,7 @@ namespace Client.Main.Controls.Terrain
             sunDir = Vector3.Normalize(sunDir);
             bool sunEnabled = Constants.SUN_ENABLED;
             effect.Parameters["SunDirection"]?.SetValue(sunDir);
-            effect.Parameters["SunColor"]?.SetValue(new Vector3(1f, 0.95f, 0.85f));
+            effect.Parameters["SunColor"]?.SetValue(SunCycleManager.LightColor);
             effect.Parameters["SunStrength"]?.SetValue(sunEnabled ? SunCycleManager.GetEffectiveSunStrength() : 0f);
             effect.Parameters["ShadowStrength"]?.SetValue(sunEnabled ? SunCycleManager.GetEffectiveShadowStrength() : 0f);
 

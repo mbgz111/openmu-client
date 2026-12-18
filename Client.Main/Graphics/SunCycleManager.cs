@@ -1,175 +1,309 @@
 using System;
+using System.Diagnostics;
+using Client.Main.Controls;
 using Microsoft.Xna.Framework;
 
 namespace Client.Main.Graphics
 {
+    /// <summary>Which hour the world is lit for.</summary>
+    public enum TimeOfDayMode
+    {
+        /// <summary>The classic look: the same daylight all the time.</summary>
+        AlwaysDay,
+
+        /// <summary>The game clock runs: morning, day, sunset and night follow each other.</summary>
+        Cycle,
+        Morning,
+        Noon,
+        Sunset,
+        Night,
+    }
+
     /// <summary>
-    /// Manages the day-night cycle by calculating sun direction based on real time.
-    /// The sun moves across the sky simulating realistic day/night transitions.
+    /// The light of the day in the worlds that have one (<see cref="WorldControl.HasTimeOfDay"/>). A game clock
+    /// moves the sun from one side of the sky to the other, hands over to the moon for the night, and gives every
+    /// hour its own light colour, ambient level and colour grade. Everywhere else, and with the option off, the
+    /// values are the neutral daylight the renderer always had.
     /// </summary>
     public static class SunCycleManager
     {
-        // Cached values for ambient/strength modulation
-        private static float _currentTimeOfDay; // 0-24 hours
-        private static float _sunAltitude; // -1 to 1 (negative = below horizon)
+        /// <summary>The sunlight colour of the renderer without a time of day.</summary>
+        public static readonly Vector3 DaylightColor = new(1f, 0.95f, 0.85f);
+
+        // The sun is up between these hours; the moon lights the rest. At both hours the light is at zero strength,
+        // so the change of direction cannot be seen.
+        private const float SunriseHour = 5.5f, SunsetHour = 19f;
+        // Lowest and highest slope of the light. A sun flat on the horizon stretches the shadow map over the whole
+        // map, and one straight overhead leaves no shadow to see.
+        private const float LowAltitude = 0.42f, HighAltitude = 0.9f;
+        // The night passes faster than the day: it is there for the mood, not to play half the time in the dark.
+        private const float NightClockSpeed = 2.5f;
+        private const float StartHour = 9f;
+        // The direction only changes once it is this far off (cosine of half a degree): every change makes the
+        // shadow map choose its casters again.
+        private const float DirectionStepCosine = 0.99996f;
+
+        private static readonly Vector3 MoonDirection = Vector3.Normalize(new Vector3(0.5f, -0.4f, -0.8f));
+
+        private readonly struct Key
+        {
+            public Key(float hour, Vector3 light, float sun, float shadow, float ambient, Vector3 tint, Vector3 lift, float saturation, float glow)
+            {
+                Hour = hour;
+                Light = light;
+                Sun = sun;
+                Shadow = shadow;
+                Ambient = ambient;
+                Tint = tint;
+                Lift = lift;
+                Saturation = saturation;
+                Glow = glow;
+            }
+
+            public float Hour { get; }
+            public Vector3 Light { get; }
+            public float Sun { get; }
+            public float Shadow { get; }
+            public float Ambient { get; }
+            public Vector3 Tint { get; }
+            public Vector3 Lift { get; }
+            public float Saturation { get; }
+            public float Glow { get; }
+        }
+
+        private static readonly Vector3 MoonLight = new(0.55f, 0.68f, 1f);
+        private static readonly Vector3 NightTint = new(0.56f, 0.76f, 1.28f);
+        private static readonly Vector3 NightLift = new(0f, 0.012f, 0.045f);
+
+        // Hour, light colour, sun strength, shadow strength, ambient, grade tint, grade lift, saturation, glow.
+        private static readonly Key[] Keys =
+        {
+            new(0f, MoonLight, 0.9f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
+            new(4.5f, MoonLight, 0.9f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
+            new(SunriseHour, new Vector3(0.8f, 0.7f, 0.8f), 0f, 0f, 0.62f, new Vector3(0.88f, 0.86f, 1.02f), new Vector3(0.02f, 0.01f, 0.03f), 0.95f, 1.3f),
+            new(6.75f, new Vector3(1f, 0.72f, 0.5f), 1.3f, 0.9f, 0.82f, new Vector3(1.06f, 0.93f, 0.86f), new Vector3(0.03f, 0.012f, 0.01f), 1.08f, 1.2f),
+            new(8.5f, DaylightColor, 1f, 1f, 1f, Vector3.One, Vector3.Zero, 1f, 1f),
+            new(16f, DaylightColor, 1f, 1f, 1f, Vector3.One, Vector3.Zero, 1f, 1f),
+            new(17.75f, new Vector3(1f, 0.62f, 0.36f), 1.4f, 0.95f, 0.84f, new Vector3(1.1f, 0.9f, 0.76f), new Vector3(0.035f, 0.01f, 0f), 1.12f, 1.25f),
+            new(SunsetHour, new Vector3(0.75f, 0.6f, 0.8f), 0f, 0f, 0.6f, new Vector3(0.9f, 0.82f, 1.02f), new Vector3(0.02f, 0.008f, 0.03f), 0.95f, 1.35f),
+            new(20.5f, MoonLight, 0.9f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
+            new(24f, MoonLight, 0.9f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
+        };
+
+        private static float _clockHour = StartHour;
+        private static float _currentTimeOfDay = 12f;
+        private static long _lastTicks;
+        private static bool _overridingDirection;
+        private static Vector3 _configuredDirection;
         private static Vector3 _baseSunDirection;
-
-        /// <summary>
-        /// Returns the original (configured) sun direction, normalized and unaffected by runtime day-night updates.
-        /// Use this for static/baked lighting that should not depend on current time-of-day.
-        /// </summary>
-        public static Vector3 BaseSunDirection => _baseSunDirection;
-
-        /// <summary>
-        /// Current time of day in hours (0-24).
-        /// </summary>
-        public static float CurrentTimeOfDay => _currentTimeOfDay;
-
-        /// <summary>
-        /// Current sun altitude (-1 = midnight nadir, 0 = horizon, 1 = noon zenith).
-        /// </summary>
-        public static float SunAltitude => _sunAltitude;
-
-        /// <summary>
-        /// Whether it's currently night (sun below horizon).
-        /// </summary>
-        public static bool IsNight => _sunAltitude < 0;
-
-        /// <summary>
-        /// Ambient light multiplier based on time of day (0.2 at night, 1.0 at noon).
-        /// </summary>
-        public static float AmbientMultiplier { get; private set; } = 1f;
-
-        /// <summary>
-        /// Sun strength multiplier based on time of day (0 at night, 1.0 at noon).
-        /// </summary>
-        public static float SunStrengthMultiplier { get; private set; } = 1f;
 
         static SunCycleManager()
         {
-            // Store the initial sun direction as base reference
             _baseSunDirection = Constants.SUN_DIRECTION;
             if (_baseSunDirection.LengthSquared() < 0.001f)
                 _baseSunDirection = new Vector3(-1f, 0f, -1f);
             _baseSunDirection.Normalize();
+            _configuredDirection = _baseSunDirection;
         }
 
         /// <summary>
-        /// Updates the sun position based on real-world time.
-        /// Call this every frame when day-night cycle is enabled.
+        /// The configured sun direction, normalized and unaffected by the time of day. Baked lighting uses it.
         /// </summary>
+        public static Vector3 BaseSunDirection => _baseSunDirection;
+
+        /// <summary>Hour of the world's day (0-24). Noon where there is no time of day.</summary>
+        public static float CurrentTimeOfDay => _currentTimeOfDay;
+
+        /// <summary>True while the world on screen is lit by its hour.</summary>
+        public static bool Active { get; private set; }
+
+        /// <summary>
+        /// False: the moon lights the night and casts shadows as the sun does, so nothing is switched off for it.
+        /// </summary>
+        public static bool IsNight => false;
+
+        /// <summary>How dark the hour is: 0 by day, 1 in the middle of the night. Lamps and fires grow with it.</summary>
+        public static float Darkness { get; private set; }
+
+        /// <summary>Ambient light of the hour against daylight (1 = day).</summary>
+        public static float AmbientMultiplier { get; private set; } = 1f;
+
+        /// <summary>Strength of the sun or the moon against the configured sun strength.</summary>
+        public static float SunStrengthMultiplier { get; private set; } = 1f;
+
+        /// <summary>Strength of the shadows against the configured shadow strength.</summary>
+        public static float ShadowStrengthMultiplier { get; private set; } = 1f;
+
+        /// <summary>Colour of the sun or the moon.</summary>
+        public static Vector3 LightColor { get; private set; } = DaylightColor;
+
+        /// <summary>Colour grade of the hour, applied on top of the world's own grade.</summary>
+        public static Vector3 GradeTint { get; private set; } = Vector3.One;
+        public static Vector3 GradeLift { get; private set; } = Vector3.Zero;
+        public static float GradeSaturation { get; private set; } = 1f;
+
+        /// <summary>How much more the bright things glow at this hour (1 = day).</summary>
+        public static float GlowMultiplier { get; private set; } = 1f;
+
+        /// <summary>The mode the options show: the cycle switch and the fixed hour together.</summary>
+        public static TimeOfDayMode Mode
+        {
+            get
+            {
+                if (!Constants.ENABLE_DAY_NIGHT_CYCLE)
+                    return TimeOfDayMode.AlwaysDay;
+                return Constants.TIME_OF_DAY_FIXED_HOUR switch
+                {
+                    < 0f => TimeOfDayMode.Cycle,
+                    < 8f => TimeOfDayMode.Morning,
+                    < 15f => TimeOfDayMode.Noon,
+                    < 19f => TimeOfDayMode.Sunset,
+                    _ => TimeOfDayMode.Night,
+                };
+            }
+            set
+            {
+                Constants.ENABLE_DAY_NIGHT_CYCLE = value != TimeOfDayMode.AlwaysDay;
+                Constants.TIME_OF_DAY_FIXED_HOUR = value switch
+                {
+                    TimeOfDayMode.Morning => 6.9f,
+                    TimeOfDayMode.Noon => 12.5f,
+                    TimeOfDayMode.Sunset => 17.6f,
+                    TimeOfDayMode.Night => 23f,
+                    _ => -1f,
+                };
+                if (value == TimeOfDayMode.AlwaysDay)
+                    ResetToDefault();
+            }
+        }
+
+        /// <summary>Moves the clock and sets the light of the hour. Called once a frame.</summary>
         public static void Update()
         {
+            long now = Stopwatch.GetTimestamp();
+            float elapsed = _lastTicks == 0 ? 0f : Math.Clamp((float)((now - _lastTicks) / (double)Stopwatch.Frequency), 0f, 0.5f);
+            _lastTicks = now;
+
             if (!Constants.ENABLE_DAY_NIGHT_CYCLE)
+            {
+                if (Active || _overridingDirection)
+                    ResetToDefault();
                 return;
-
-            // Get current real time
-            DateTime now = DateTime.Now;
-            float realHours = (float)now.TimeOfDay.TotalHours;
-
-            // Apply speed multiplier (1 = real-time, higher = faster)
-            // For multiplied time, we use elapsed time from midnight
-            float gameHours = realHours * Constants.DAY_NIGHT_SPEED_MULTIPLIER;
-            _currentTimeOfDay = gameHours % 24f;
-
-            // Calculate sun position on a circular arc
-            // 6:00 = sunrise (east), 12:00 = noon (zenith), 18:00 = sunset (west), 0:00 = midnight (nadir)
-            // Using a simple sinusoidal model for sun altitude
-
-            // Convert hours to radians: 0h = -PI/2 (nadir), 6h = 0 (rise), 12h = PI/2 (zenith), 18h = PI (set)
-            float hourAngle = (_currentTimeOfDay - 6f) / 24f * MathHelper.TwoPi;
-
-            // Sun altitude: sin curve with peak at noon (12:00)
-            _sunAltitude = MathF.Sin(hourAngle);
-
-            // Sun azimuth: rotates around the horizon
-            // At 6:00 sun rises in east (+X), at 12:00 it's south/overhead, at 18:00 it sets in west (-X)
-            float azimuthAngle = (_currentTimeOfDay - 6f) / 12f * MathHelper.Pi;
-
-            // Calculate sun direction vector
-            // X: east-west movement (positive = east, negative = west)
-            // Y: north-south (keep minimal for simplicity)
-            // Z: up-down (altitude)
-            float horizontalComponent = MathF.Cos(hourAngle);
-            float sunX = MathF.Cos(azimuthAngle) * Math.Max(0.3f, MathF.Abs(horizontalComponent));
-            float sunY = MathF.Sin(azimuthAngle) * 0.3f; // Slight north-south movement
-            float sunZ = -_sunAltitude; // Negative because sun direction points FROM light TO scene
-
-            Vector3 newSunDir = new Vector3(sunX, sunY, sunZ);
-            if (newSunDir.LengthSquared() > 0.001f)
-            {
-                newSunDir.Normalize();
-                Constants.SUN_DIRECTION = newSunDir;
             }
 
-            // Calculate lighting multipliers based on sun altitude
-            // Smooth transition using smoothstep-like curve
-            if (_sunAltitude > 0.1f)
+            // The clock keeps running in the worlds without a sky, so the hour is the same on the way back.
+            float dayMinutes = Math.Max(1f, Constants.DAY_LENGTH_MINUTES);
+            float speed = IsMoonHour(_clockHour) ? NightClockSpeed : 1f;
+            _clockHour = (_clockHour + elapsed * speed * 24f / (dayMinutes * 60f)) % 24f;
+
+            bool worldHasSky = MuGame.Instance?.ActiveScene?.World is WorldControl { HasTimeOfDay: true };
+            if (!worldHasSky)
             {
-                // Daytime
-                SunStrengthMultiplier = 1f;
-                AmbientMultiplier = 1f;
+                if (Active || _overridingDirection)
+                    ResetToDefault();
+                return;
             }
-            else if (_sunAltitude > -0.1f)
+
+            float hour = Constants.TIME_OF_DAY_FIXED_HOUR >= 0f ? Constants.TIME_OF_DAY_FIXED_HOUR % 24f : _clockHour;
+            _currentTimeOfDay = hour;
+            Active = true;
+
+            Sample(hour, out Key key);
+            LightColor = key.Light;
+            SunStrengthMultiplier = key.Sun;
+            ShadowStrengthMultiplier = key.Shadow;
+            AmbientMultiplier = key.Ambient;
+            GradeTint = key.Tint;
+            GradeLift = key.Lift;
+            GradeSaturation = key.Saturation;
+            GlowMultiplier = key.Glow;
+            Darkness = Math.Clamp((1f - key.Ambient) * 2f, 0f, 1f);
+
+            if (!_overridingDirection)
             {
-                // Dawn/Dusk transition (-0.1 to 0.1)
-                float t = (_sunAltitude + 0.1f) / 0.2f; // 0 to 1
-                t = t * t * (3f - 2f * t); // Smoothstep
-                SunStrengthMultiplier = t;
-                AmbientMultiplier = 0.5f + 0.5f * t; // 0.5 at night, 1.0 at day
+                // What the options had set comes back when the world or the option changes.
+                _configuredDirection = Constants.SUN_DIRECTION;
+                _overridingDirection = true;
             }
-            else
-            {
-                // Night
-                SunStrengthMultiplier = 0f;
-                AmbientMultiplier = 0.5f;
-            }
+
+            Vector3 direction = DirectionAt(hour);
+            Vector3 current = Constants.SUN_DIRECTION;
+            if (current.LengthSquared() < 0.001f || Vector3.Dot(Vector3.Normalize(current), direction) < DirectionStepCosine)
+                Constants.SUN_DIRECTION = direction;
         }
 
-        /// <summary>
-        /// Gets the effective sun strength considering time of day.
-        /// </summary>
-        public static float GetEffectiveSunStrength()
+        private static bool IsMoonHour(float hour) => hour < SunriseHour || hour >= SunsetHour;
+
+        /// <summary>Direction the light travels at an hour: the sun crosses the sky by day, the moon stands still.</summary>
+        private static Vector3 DirectionAt(float hour)
         {
-            if (!Constants.ENABLE_DAY_NIGHT_CYCLE)
-                return Constants.SUN_STRENGTH;
+            if (IsMoonHour(hour))
+                return MoonDirection;
 
-            return Constants.SUN_STRENGTH * SunStrengthMultiplier;
+            float t = (hour - SunriseHour) / (SunsetHour - SunriseHour);
+            float altitude = MathHelper.Lerp(LowAltitude, HighAltitude, MathF.Sin(t * MathHelper.Pi));
+            return Vector3.Normalize(new Vector3(-MathF.Cos(t * MathHelper.Pi), 0.35f, -altitude));
         }
 
-        /// <summary>
-        /// Gets the effective shadow strength considering time of day.
-        /// </summary>
-        public static float GetEffectiveShadowStrength()
+        private static void Sample(float hour, out Key result)
         {
-            if (!Constants.ENABLE_DAY_NIGHT_CYCLE)
-                return Constants.SUN_SHADOW_STRENGTH;
-
-            return Constants.SUN_SHADOW_STRENGTH * SunStrengthMultiplier;
+            int next = 1;
+            while (next < Keys.Length - 1 && Keys[next].Hour <= hour)
+                next++;
+            Key a = Keys[next - 1], b = Keys[next];
+            float span = b.Hour - a.Hour;
+            float t = span <= 0.0001f ? 0f : Math.Clamp((hour - a.Hour) / span, 0f, 1f);
+            t = t * t * (3f - 2f * t);
+            result = new Key(
+                hour,
+                Vector3.Lerp(a.Light, b.Light, t),
+                MathHelper.Lerp(a.Sun, b.Sun, t),
+                MathHelper.Lerp(a.Shadow, b.Shadow, t),
+                MathHelper.Lerp(a.Ambient, b.Ambient, t),
+                Vector3.Lerp(a.Tint, b.Tint, t),
+                Vector3.Lerp(a.Lift, b.Lift, t),
+                MathHelper.Lerp(a.Saturation, b.Saturation, t),
+                MathHelper.Lerp(a.Glow, b.Glow, t));
         }
 
-        /// <summary>
-        /// Gets a debug string showing current time info.
-        /// </summary>
+        /// <summary>Sun strength of the options at this hour.</summary>
+        public static float GetEffectiveSunStrength() => Constants.SUN_STRENGTH * SunStrengthMultiplier;
+
+        /// <summary>Shadow strength of the options at this hour.</summary>
+        public static float GetEffectiveShadowStrength() =>
+            Math.Clamp(Constants.SUN_SHADOW_STRENGTH * ShadowStrengthMultiplier, 0f, 1f);
+
+        /// <summary>Hour and light of the moment, for the diagnostics overlay.</summary>
         public static string GetDebugInfo()
         {
-            if (!Constants.ENABLE_DAY_NIGHT_CYCLE)
-                return "Day-Night: Off";
+            if (!Active)
+                return "Time of day: off";
 
             int hours = (int)_currentTimeOfDay;
             int minutes = (int)((_currentTimeOfDay - hours) * 60);
-            string period = IsNight ? "Night" : "Day";
-            return $"Time: {hours:D2}:{minutes:D2} ({period}) Alt:{_sunAltitude:F2}";
+            return $"Time: {hours:D2}:{minutes:D2} ({(IsMoonHour(_currentTimeOfDay) ? "moon" : "sun")}) ambient {AmbientMultiplier:F2}";
         }
 
-        /// <summary>
-        /// Resets the sun direction to its original value when cycle is disabled.
-        /// </summary>
+        /// <summary>Back to the plain daylight and the sun direction of the options.</summary>
         public static void ResetToDefault()
         {
-            Constants.SUN_DIRECTION = _baseSunDirection;
+            if (_overridingDirection)
+            {
+                Constants.SUN_DIRECTION = _configuredDirection;
+                _overridingDirection = false;
+            }
+
+            Active = false;
+            _currentTimeOfDay = 12f;
             SunStrengthMultiplier = 1f;
+            ShadowStrengthMultiplier = 1f;
             AmbientMultiplier = 1f;
+            LightColor = DaylightColor;
+            GradeTint = Vector3.One;
+            GradeLift = Vector3.Zero;
+            GradeSaturation = 1f;
+            GlowMultiplier = 1f;
+            Darkness = 0f;
         }
     }
 }

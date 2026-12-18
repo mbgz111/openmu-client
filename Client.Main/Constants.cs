@@ -208,7 +208,10 @@ namespace Client.Main
 
         // Day-Night Cycle (real-time sun movement)
         public static bool ENABLE_DAY_NIGHT_CYCLE;
-        public static float DAY_NIGHT_SPEED_MULTIPLIER = 1f; // 1 = real-time, 60 = 1 game day per real minute
+        /// <summary>Hour the worlds with a sky stay at (0-24); below zero the game clock runs.</summary>
+        public static float TIME_OF_DAY_FIXED_HOUR = -1f;
+        /// <summary>Real minutes a day of the game clock takes (the night passes faster than the day).</summary>
+        public static float DAY_LENGTH_MINUTES = 30f;
         public static float SHADOW_NEAR_PLANE;
         public static float SHADOW_FAR_PLANE;
         public static float SHADOW_BIAS;
@@ -368,8 +371,7 @@ namespace Client.Main
             DISABLE_VSYNC = false;
             UNLIMITED_FPS = false;
             ENABLE_SHADOW_MAPPING = false;
-            ENABLE_DAY_NIGHT_CYCLE = false;
-            DAY_NIGHT_SPEED_MULTIPLIER = 60f;
+            ENABLE_DAY_NIGHT_CYCLE = true;
             DYNAMIC_LIGHT_UPDATE_FPS = DEFAULT_DYNAMIC_LIGHT_UPDATE_FPS;
             ANIMATION_UPDATE_FPS = DEFAULT_ANIMATION_UPDATE_FPS;
             // Default to the Medium preset unless user changes it in options

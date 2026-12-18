@@ -41,9 +41,6 @@ namespace Client.Main.Scenes
         private bool _isSelectionInProgress = false;
         private Texture2D _backgroundTexture;
         private LoadingScreenView _loadingView;
-        private bool _previousDayNightEnabled;
-        private Vector3 _previousSunDirection;
-        private bool _dayNightPatched;
         private CharacterRosterWindow _roster;
         private OrnateButtonControl _enterGameButton;
         private OrnateButtonControl _backButton;
@@ -85,26 +82,6 @@ namespace Client.Main.Scenes
 
             SubscribeToNetworkEvents();
             ApplyUiThemeVisibility();
-        }
-
-        private void DisableDayNightCycleForScene()
-        {
-            if (_dayNightPatched) return;
-
-            _dayNightPatched = true;
-            _previousDayNightEnabled = Constants.ENABLE_DAY_NIGHT_CYCLE;
-            _previousSunDirection = Constants.SUN_DIRECTION;
-            Constants.ENABLE_DAY_NIGHT_CYCLE = false;
-            SunCycleManager.ResetToDefault();
-        }
-
-        private void RestoreDayNightCycle()
-        {
-            if (!_dayNightPatched) return;
-
-            Constants.ENABLE_DAY_NIGHT_CYCLE = _previousDayNightEnabled;
-            Constants.SUN_DIRECTION = _previousSunDirection;
-            _dayNightPatched = false;
         }
 
         private void UpdateLoadProgress(string message, float progress)
@@ -244,7 +221,6 @@ namespace Client.Main.Scenes
 
         protected override async Task LoadSceneContentWithProgress(Action<string, float> progressCallback)
         {
-            DisableDayNightCycleForScene();
             UpdateLoadProgress("Initializing Character Selection...", 0.0f);
             _logger.LogInformation(">>> SelectCharacterScene LoadSceneContentWithProgress starting...");
 
@@ -502,7 +478,6 @@ namespace Client.Main.Scenes
                 _loadingScreen.Dispose();
                 _loadingScreen = null;
             }
-            RestoreDayNightCycle();
             base.Dispose();
         }
 
