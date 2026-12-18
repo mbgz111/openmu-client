@@ -11,7 +11,7 @@ namespace Client.Main.Controls.UI.Game
     /// Context menu for remote player interactions (Party, Trade).
     /// Triggered by ALT + Right Click on a remote player.
     /// </summary>
-    public class PlayerContextMenu : UIControl
+    public partial class PlayerContextMenu : UIControl
     {
         private static readonly ILogger _logger = MuGame.AppLoggerFactory?.CreateLogger<PlayerContextMenu>();
 
@@ -89,6 +89,7 @@ namespace Client.Main.Controls.UI.Game
         /// </summary>
         public void ShowAt(int x, int y)
         {
+            ApplyLayout();
             X = x;
             Y = y;
 
