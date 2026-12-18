@@ -80,6 +80,7 @@
     <EmbeddedResource Include="Data\S6\ItemAddOption.bmd" />
     <EmbeddedResource Include="Data\S6\socketitem_eng.bmd" />
     <EmbeddedResource Include="Data\bmd_blending_config.json" />
+    <EmbeddedResource Include="Data\S6\InGameShopScript\*.txt" />
     <!-- Client-bundled UI art, laid out like the game's Data folder (used when Data has no such file). -->
     <EmbeddedResource Include="Assets\Interface\**\*">
       <LogicalName>BundledUi/Interface/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>

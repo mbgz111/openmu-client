@@ -53,7 +53,8 @@ namespace Client.Main.Core.Client.CashShop
             string category = Path.Combine(folder, "IBSCategory.txt");
             string package = Path.Combine(folder, "IBSPackage.txt");
             string product = Path.Combine(folder, "IBSProduct.txt");
-            if (!File.Exists(category) || !File.Exists(package) || !File.Exists(product)) return null;
+            if (!File.Exists(category) || !File.Exists(package) || !File.Exists(product))
+                return (saleZone, year, yearId) == BuiltInVersion ? LoadBuiltIn() : null;
             try
             {
                 return Parse(File.ReadLines(category), File.ReadLines(package), File.ReadLines(product));
@@ -66,6 +67,33 @@ namespace Client.Main.Core.Client.CashShop
             {
                 return null;
             }
+        }
+
+        /// <summary>
+        /// The list which ships inside the client: the catalogue of the OPEN-MU server itself (its script version
+        /// 512.2012.084), written from the server's own data. It is used when the data folder holds no script of
+        /// that version, which is the normal case: the game's data doesn't come with one.
+        /// </summary>
+        public static readonly (int SaleZone, int Year, int YearId) BuiltInVersion = (512, 2012, 84);
+
+        private static CashShopCatalog? LoadBuiltIn()
+        {
+            try
+            {
+                return Parse(BuiltInLines("IBSCategory.txt"), BuiltInLines("IBSPackage.txt"), BuiltInLines("IBSProduct.txt"));
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+        }
+
+        private static List<string> BuiltInLines(string file)
+        {
+            using var reader = new StreamReader(global::Client.Main.Data.EmbeddedS6Data.Open("InGameShopScript." + file));
+            var lines = new List<string>();
+            while (reader.ReadLine() is { } line) lines.Add(line);
+            return lines;
         }
 
         public static CashShopCatalog Parse(IEnumerable<string> categoryLines, IEnumerable<string> packageLines, IEnumerable<string> productLines)
@@ -107,8 +135,8 @@ namespace Client.Main.Core.Client.CashShop
 
         public static string CoinName(int cashType) => cashType switch
         {
-            WCoinCCashType => "WCoin(C)",
-            WCoinPCashType => "WCoin(P)",
+            WCoinCCashType => "W Coin (C)",
+            WCoinPCashType => "W Coin (P)",
             GoblinPointsCashType => "Goblin Points",
             _ => $"coin {cashType}",
         };

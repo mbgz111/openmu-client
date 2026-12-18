@@ -394,6 +394,7 @@ namespace Client.Main.Scenes
                 Controls.Add(GensInfo);
                 CashShopWindow = new CashShopWindow(MuGame.Network.GetCashShopManager());
                 Controls.Add(CashShopWindow);
+                Controls.Add(CashShopWindow.OriginalWindow);
                 MuHelper = new GameSceneMuHelperController(this);
             }
             LetterRead = new LetterReadWindow(friendManager);
