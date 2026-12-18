@@ -42,6 +42,9 @@ namespace Client.Main.Controls.UI.Gfx
         /// <summary>True when the Original interface is selected and the game data has the file.</summary>
         public static bool Usable => UiThemeManager.CurrentId == UiThemeId.Original && GfxMovie.Exists("Popups");
 
+        // The art of the box is see-through: over another window the two texts would mix.
+        protected override float BackingOpacity => 0.8f;
+
         /// <summary>Size of the box in virtual UI units, for the dialog that holds it.</summary>
         public Point UnitSize
         {

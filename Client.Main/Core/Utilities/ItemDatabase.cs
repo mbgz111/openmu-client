@@ -128,6 +128,8 @@ namespace Client.Main.Core.Utilities
 
                     data.Add(key, definition);
                 }
+
+                AddJewelPacks(data);
             }
             catch (Exception ex)
             {
@@ -135,6 +137,36 @@ namespace Client.Main.Core.Utilities
             }
 
             return data;
+        }
+
+        // Single jewel (group, number) and the pack Lahap makes of it (group 12, number).
+        private static readonly (byte Group, short Single, short Pack)[] JewelPacks =
+        {
+            (14, 13, 30), (14, 14, 31), (14, 16, 136), (14, 22, 137), (14, 31, 138),
+            (14, 41, 139), (14, 42, 140), (12, 15, 141), (14, 43, 142), (14, 44, 143),
+        };
+
+        /// <summary>
+        /// The item list of the newer game data no longer has the jewel packs (jewels pile up in the inventory
+        /// there), but a Season 6 server still hands them out. A pack is shown as its jewel, named as a pack.
+        /// </summary>
+        private static void AddJewelPacks(Dictionary<(byte, short), ItemDefinition> data)
+        {
+            foreach (var (group, single, pack) in JewelPacks)
+            {
+                if (data.ContainsKey((12, pack)) || !data.TryGetValue((group, single), out var jewel))
+                    continue;
+
+                data.Add((12, pack), new ItemDefinition(pack, "Packed " + jewel.Name, 1, 1, jewel.TexturePath)
+                {
+                    Group = 12,
+                    DropLevel = jewel.DropLevel,
+                    Money = jewel.Money,
+                    ItemValue = jewel.ItemValue,
+                    CanSellToNpc = jewel.CanSellToNpc,
+                    IsExpensive = jewel.IsExpensive,
+                });
+            }
         }
 
         #region Public API ------------------------------------------------------

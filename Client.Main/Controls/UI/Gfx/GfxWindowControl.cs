@@ -311,6 +311,12 @@ namespace Client.Main.Controls.UI.Gfx
             return true;
         }
 
+        /// <summary>Opacity of a dark sheet drawn under the window art (0 = none).</summary>
+        protected virtual float BackingOpacity => 0f;
+
+        /// <summary>How far the sheet stays inside the edge of the window, in virtual UI units.</summary>
+        protected virtual int BackingInset => 5;
+
         public override void Draw(GameTime gameTime)
         {
             if (Status != GameControlStatus.Ready || !Visible || Movie == null || Window == null)
@@ -352,6 +358,14 @@ namespace Client.Main.Controls.UI.Gfx
 
             try
             {
+                if (BackingOpacity > 0f)
+                {
+                    // Dark sheet under a see-through window, so what lies behind does not mix with its text.
+                    Rectangle sheet = DisplayRectangle;
+                    sheet.Inflate(-BackingInset, -BackingInset);
+                    spriteBatch.Draw(GraphicsManager.Instance.Pixel, sheet, Color.Black * (BackingOpacity * Alpha * Opacity));
+                }
+
                 Movie.Draw(spriteBatch, _transform, Alpha * Opacity);
             }
             finally
