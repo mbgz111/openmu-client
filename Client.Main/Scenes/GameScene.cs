@@ -1278,6 +1278,18 @@ namespace Client.Main.Scenes
             if (_chatLog == null || _chatInput == null)
                 return;
 
+            if (ChatInputBoxControl.IsOriginal)
+            {
+                // As on the stage of the game's chat file: the bar ends a little above the bottom edge, the
+                // messages stand right above it.
+                Point bar = ChatInputBoxControl.OriginalSize;
+                _chatInput.X = 4;
+                _chatInput.Y = UiScaler.VirtualSize.Y - 58 - bar.Y;
+                _chatLog.X = 4;
+                _chatLog.Y = _chatInput.Y - 2 - Math.Max(1, _chatLog.ViewSize.Y);
+                return;
+            }
+
             bool classic = !ChatUiTheme.UseModernLayout;
             if (classic)
             {

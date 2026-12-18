@@ -478,6 +478,24 @@ namespace Client.Main.Controls.UI.Gfx
 
             (float x0, float y0) = world.Apply(field.Bounds.Left + 2f + field.LeftMargin, field.Bounds.Top + 2f);
             (float x1, float y1) = world.Apply(field.Bounds.Right - 2f - field.RightMargin, field.Bounds.Bottom - 2f);
+
+            // The fields are sized for the words of the game's own language; a one-line caption that is a little
+            // too long for its field is set slightly smaller instead of running over the art around it.
+            if (!field.Multiline && x1 > x0)
+            {
+                float width = font.MeasureString(text).X * fontScale;
+                if (width > x1 - x0)
+                {
+                    float fit = MathF.Max(0.72f, (x1 - x0) / width);
+                    SpriteFont? smaller = GraphicsManager.GetUiFont(size * fit, out float smallerScale);
+                    if (smaller != null)
+                    {
+                        font = smaller;
+                        fontScale = smallerScale;
+                        y0 += (size - size * fit) * 0.5f;
+                    }
+                }
+            }
             if (clip.HasValue && (y1 < clip.Value.Y || y0 > clip.Value.Bottom || x1 < clip.Value.X || x0 > clip.Value.Right))
                 return;
 

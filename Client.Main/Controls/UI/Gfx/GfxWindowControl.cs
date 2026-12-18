@@ -41,6 +41,9 @@ namespace Client.Main.Controls.UI.Gfx
         public bool Hovered { get; internal set; }
         public GfxNode? Node { get; internal set; }
 
+        /// <summary>Free for the owner of the button (what it stands for).</summary>
+        public object? Tag { get; set; }
+
         /// <summary>Box of the button on screen (virtual UI units), valid after the first update.</summary>
         public Rectangle Bounds { get; internal set; }
     }
