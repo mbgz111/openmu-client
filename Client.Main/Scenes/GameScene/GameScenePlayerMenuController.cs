@@ -24,6 +24,8 @@ namespace Client.Main.Scenes
         private ushort? _playerMenuHoverId;
         private double _playerMenuHintCooldown;
         private float _playerMenuHintAlpha;
+        private ushort? _followId;
+        private double _followTimer;
 
         public GameScenePlayerMenuController(GameScene scene, Action<string> whisperRequested, Action<ushort, string> duelRequested)
         {
@@ -115,18 +117,77 @@ namespace Client.Main.Scenes
                 }
             }
 
+            UpdateFollow(gameTime, uiMouse, prevUiMouse);
             UpdatePlayerMenuHint(gameTime, keyboardState, _scene.MouseHoverObject as PlayerObject, uiMouse.Position);
+        }
+
+        private void EnsureMenu()
+        {
+            if (_playerContextMenu != null)
+                return;
+            _playerContextMenu = new PlayerContextMenu();
+            _scene.Controls.Add(_playerContextMenu);
+            _playerContextMenu.WhisperRequested += _whisperRequested;
+            _playerContextMenu.DuelRequested += _duelRequested;
+        }
+
+        /// <summary>
+        /// Carries out the command picked in the command window of the game on a player (right click on the
+        /// player while the window is open). The words the game writes for a guild request go to the chat.
+        /// </summary>
+        public void RunCommand(PlayerCommand command, PlayerObject target)
+        {
+            if (command == PlayerCommand.None || target == null || target == _scene.Hero)
+                return;
+
+            if (command == PlayerCommand.Follow)
+            {
+                _followId = target.NetworkId;
+                _followTimer = 0;
+                return;
+            }
+
+            EnsureMenu();
+            _playerContextMenu.Run(command, target.NetworkId, target.Name);
+            _playerContextMenu.Visible = false;
+
+            int words = command switch
+            {
+                PlayerCommand.Alliance => 1358,
+                PlayerCommand.HostilityOn => 1359,
+                PlayerCommand.HostilityOff => 1360,
+                _ => 0,
+            };
+            if (words != 0 && Client.Main.Core.Utilities.GlobalText.Get(words) is { Length: > 0 } line)
+                _scene.ChatLog?.AddMessage("System", line.Replace("%s", target.Name), MessageType.System);
+        }
+
+        /// <summary>Walks after the followed player about once a second; a click on the ground ends it.</summary>
+        private void UpdateFollow(GameTime gameTime, MouseState uiMouse, MouseState prevUiMouse)
+        {
+            if (_followId == null)
+                return;
+
+            bool leftClicked = prevUiMouse.LeftButton == ButtonState.Released && uiMouse.LeftButton == ButtonState.Pressed;
+            if (_scene.Hero == null || _scene.World is not WalkableWorldControl world ||
+                !world.WalkerObjectsById.TryGetValue(_followId.Value, out var walker) || walker is not PlayerObject followed ||
+                (leftClicked && !_scene.IsMouseInputConsumedThisFrame && _scene.MouseHoverControl == _scene.World))
+            {
+                _followId = null;
+                return;
+            }
+
+            _followTimer -= gameTime.ElapsedGameTime.TotalSeconds;
+            if (_followTimer > 0)
+                return;
+            _followTimer = 1.0;
+            if (Vector2.Distance(_scene.Hero.Location, followed.Location) > 2f)
+                _scene.Hero.MoveTo(followed.Location);
         }
 
         private void ShowPlayerContextMenu(PlayerObject targetPlayer, Point mousePos)
         {
-            if (_playerContextMenu == null)
-            {
-                _playerContextMenu = new PlayerContextMenu();
-                _scene.Controls.Add(_playerContextMenu);
-                _playerContextMenu.WhisperRequested += _whisperRequested;
-                _playerContextMenu.DuelRequested += _duelRequested;
-            }
+            EnsureMenu();
 
             _playerContextMenu.SetTarget(targetPlayer.NetworkId, targetPlayer.Name);
             _playerContextMenu.SetDuelButtonEnabled(true);

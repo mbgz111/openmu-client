@@ -187,6 +187,7 @@ namespace Client.Main.Scenes
             hotkeys.OnKeyPressed(Keys.T, ToggleQuestJournal, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.N, ToggleGensWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.F1, ToggleHelp, when: WhenNotUiInput);
+            hotkeys.OnKeyPressed(Keys.D, ToggleCommandWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.Home, ToggleMuHelperWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.X, ToggleCashShop, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.O, OpenOptions, when: WhenNotUiInput);
@@ -329,6 +330,9 @@ namespace Client.Main.Scenes
                 return;
             OriginalHelpWindow.Toggle(_scene);
         }
+
+        /// <summary>The command window of the game (Original interface only).</summary>
+        private void ToggleCommandWindow(HotkeyContext context) => OriginalCommandWindow.Toggle(_scene);
 
         private void ToggleGensWindow(HotkeyContext context)
         {

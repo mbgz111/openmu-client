@@ -109,6 +109,7 @@ namespace Client.Main.Scenes
         private GameSceneSkillController _skillController;
         private GameSceneNotificationController _notificationController;
         private GameScenePlayerMenuController _playerMenuController;
+        internal GameScenePlayerMenuController PlayerMenuController => _playerMenuController;
         private GameSceneHotkeys _hotkeys;
         private GameSceneScopeImportController _scopeImportController;
         private GameSceneObjectEditorController _objectEditorController;
