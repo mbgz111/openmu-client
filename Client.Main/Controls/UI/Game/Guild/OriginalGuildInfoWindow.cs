@@ -36,7 +36,7 @@ namespace Client.Main.Controls.UI.Game.Guild
         private readonly GfxWindowButton[] _tabs = new GfxWindowButton[4];
         private readonly GfxWindowButton[] _memberRows = new GfxWindowButton[MemberRows];
         private readonly GfxWindowButton[] _unionRows = new GfxWindowButton[GuildRows];
-        private readonly GfxWindowButton _leave, _kick, _removeUnion;
+        private readonly GfxWindowButton _leave, _kick, _removeUnion, _appoint, _release;
         private IReadOnlyList<GuildMemberInfo> _members = Array.Empty<GuildMemberInfo>();
         private int _tab;
         private int _scroll;
@@ -74,9 +74,8 @@ namespace Client.Main.Controls.UI.Game.Guild
             SetText("mcMember.slMember.textField", null);
             AddButton("mcMember.sbMember.upArrow", null, () => Scroll(-1));
             AddButton("mcMember.sbMember.downArrow", null, () => Scroll(1));
-            // Appointing and releasing a position is not on the server yet.
-            AddButton("mcMember.btnPosition", "Appoint", null).Enabled = false;
-            AddButton("mcMember.btnClear", "Release", null).Enabled = false;
+            _appoint = AddButton("mcMember.btnPosition", Words(1307, "Position"), OpenPosition);
+            _release = AddButton("mcMember.btnClear", Words(1309, "Release"), ConfirmRelease);
             _kick = AddButton("mcMember.btnFire", "Kick", ConfirmKick);
             for (int i = 0; i < MemberRows; i++)
             {
@@ -145,7 +144,11 @@ namespace Client.Main.Controls.UI.Game.Guild
                 RequestAllianceList();
         }
 
-        public void Hide() => Visible = false;
+        public void Hide()
+        {
+            Visible = false;
+            OriginalGuildPositionWindow.CloseIfOpen();
+        }
 
         public void Toggle()
         {
@@ -206,6 +209,40 @@ namespace Client.Main.Controls.UI.Game.Guild
                 RequestDialog.Show($"Remove {member.Name} from the guild?", onAccept: () => SendKick(member.Name));
         }
 
+        private static string Words(int key, string fallback) =>
+            Client.Main.Core.Utilities.GlobalText.Get(key) is { Length: > 0 } text ? text : fallback;
+
+        /// <summary>The position window of the game for the selected member (guild master only).</summary>
+        private void OpenPosition()
+        {
+            if (!_guilds.IsGuildMaster || SelectedMember() is not { } member || member.Role == GuildMemberRole.GuildMaster)
+                return;
+            if (!OriginalGuildPositionWindow.TryShow(Scene as Client.Main.Scenes.BaseScene, member.Name, member.Role, SendRole))
+                RequestDialog.Show($"Appoint {member.Name} as battle master?", onAccept: () => SendRole(member.Name, GuildMemberRole.BattleMaster));
+        }
+
+        /// <summary>Takes the position of the selected member away after the question of the game (texts 1367, 1369).</summary>
+        private void ConfirmRelease()
+        {
+            if (!_guilds.IsGuildMaster || SelectedMember() is not { } member || !HasPosition(member))
+                return;
+            string name = member.Name;
+            RequestDialog.Show(Words(1367, "Character '%s'").Replace("%s", name) + "\n" + Words(1369, "Would you like to release?"),
+                onAccept: () => SendRole(name, GuildMemberRole.NormalMember));
+        }
+
+        private static bool HasPosition(GuildMemberInfo member) =>
+            member.Role == GuildMemberRole.BattleMaster || member.Role == OriginalGuildPositionWindow.AssistantMaster;
+
+        /// <summary>The server sends no answer to the change, so the member list is read again a moment later.</summary>
+        private static void SendRole(string name, GuildMemberRole role)
+        {
+            if (name.Length == 0 || MuGame.Network?.GetCharacterService() is not { } service)
+                return;
+            _ = service.SendGuildRoleAssignAsync(name, role);
+            _ = System.Threading.Tasks.Task.Delay(700).ContinueWith(_ => service.SendGuildListRequestAsync());
+        }
+
         private static void SendKick(string name)
         {
             if (name.Length > 0)
@@ -259,7 +296,10 @@ namespace Client.Main.Controls.UI.Game.Guild
 
                 _leave.Caption = master ? "Disband" : "Leave";
                 _leave.Enabled = _guilds.HasGuild;
-                _kick.Enabled = master && SelectedMember() is { } selected && selected.Role != GuildMemberRole.GuildMaster;
+                GuildMemberInfo? chosen = SelectedMember();
+                _kick.Enabled = master && chosen != null && chosen.Role != GuildMemberRole.GuildMaster;
+                _appoint.Enabled = _kick.Enabled;
+                _release.Enabled = master && chosen != null && HasPosition(chosen);
                 _removeUnion.Caption = _selectedUnion != null && _selectedUnion == _guilds.OwnGuild?.Name ? "Leave" : "Remove";
                 _removeUnion.Enabled = GuildInfoWindow.GetRemovableAllianceGuild(_guilds, _selectedUnion) != null;
 
@@ -328,7 +368,7 @@ namespace Client.Main.Controls.UI.Game.Guild
                         if (row.Find("textField1") is { } name)
                             name.Text = member.Name;
                         if (row.Find("textField2") is { } position)
-                            position.Text = GuildManager.GetRoleName(member.Role);
+                            position.Text = OriginalGuildPositionWindow.PositionName(member.Role);
                         if (row.Find("textField3") is { } server)
                             server.Text = member.IsOnline ? (member.ServerId + 1).ToString() : "-";
                     }

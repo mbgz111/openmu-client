@@ -632,6 +632,21 @@ namespace Client.Main.Networking.Services
                 return length;
             });
 
+        /// <summary>
+        /// Asks the server to give a guild member another position (guild master only, 0xE1): assistant
+        /// guild master (64), battle master (32) or plain member (0). The server sends no answer of its own;
+        /// the member list read afterwards shows the outcome.
+        /// </summary>
+        public Task<bool> SendGuildRoleAssignAsync(string playerName, MUnique.OpenMU.Network.Packets.ServerToClient.GuildMemberRole role)
+            => SendSimplePacketAsync("guild role assign request", () =>
+            {
+                var packet = new GuildRoleAssignRequest(GetClearedPacketMemory(GuildRoleAssignRequest.Length));
+                packet.Type = 1;
+                packet.Role = role;
+                packet.PlayerName = FitField(playerName, 10);
+                return GuildRoleAssignRequest.Length;
+            });
+
         /// <summary>Answers the guild master NPC dialog: proceed to the creation window or cancel (0x54).</summary>
         public Task<bool> SendGuildMasterAnswerAsync(bool showCreationDialog)
             => SendSimplePacketAsync("guild master answer", () =>
