@@ -51,6 +51,9 @@ namespace Client.Main.Controls.UI.Game.Friends
         protected override string Title => "LETTER";
         protected override string? Subtitle => _letter?.Subject;
 
+        /// <summary>Subject of the letter being read.</summary>
+        internal string Subject => _letter?.Subject ?? string.Empty;
+
         public void Open(LetterEntry letter)
         {
             _letter = letter;

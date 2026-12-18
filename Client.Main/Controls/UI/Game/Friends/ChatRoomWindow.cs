@@ -64,6 +64,10 @@ namespace Client.Main.Controls.UI.Game.Friends
         public ushort RoomId => _session.RoomId;
 
         protected override string Title => "CHAT";
+
+        /// <summary>The others in the room, or the friend the room was opened with.</summary>
+        internal string Participants => Subtitle ?? _session.FriendName;
+
         protected override string? Subtitle
         {
             get

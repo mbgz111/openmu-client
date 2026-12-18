@@ -60,7 +60,7 @@ namespace Client.Main.Controls.UI.Game.Friends
             Visible = false;
         }
 
-        public void Toggle()
+        public virtual void Toggle()
         {
             if (Visible) Hide();
             else Show();

@@ -362,6 +362,7 @@ namespace Client.Main.Scenes
             var friendManager = MuGame.Network.GetFriendManager();
             FriendList = new FriendListWindow(friendManager);
             Controls.Add(FriendList);
+            Controls.Add(FriendList.OriginalWindow);
             if (MuGame.Network.TargetVersion == TargetProtocolVersion.Season6)
             {
                 QuestJournal = new QuestJournalWindow(MuGame.Network.GetQuestLog());
@@ -1519,6 +1520,29 @@ namespace Client.Main.Scenes
         }
 
         private readonly System.Collections.Generic.List<ChatRoomWindow> _chatRooms = new();
+
+        /// <summary>The open windows of the messenger (chats, the letter being read or written) with their titles.</summary>
+        internal System.Collections.Generic.IReadOnlyList<(string Title, UIControl Window)> GetMessengerWindows()
+        {
+            _chatRooms.RemoveAll(w => w.Status == Models.GameControlStatus.Disposed || w.Parent == null);
+            var windows = new System.Collections.Generic.List<(string, UIControl)>();
+            foreach (var room in _chatRooms)
+                windows.Add(("Chat: " + room.Participants, room));
+            if (LetterRead is { Visible: true } read)
+                windows.Add(("Letter: " + read.Subject, read));
+            if (LetterCompose is { Visible: true } compose)
+                windows.Add(("Write Letter", compose));
+            return windows;
+        }
+
+        /// <summary>Closes a window of <see cref="GetMessengerWindows"/>; a chat window leaves its room.</summary>
+        internal void CloseMessengerWindow(UIControl window)
+        {
+            if (window is MessengerWindowBase messenger)
+                messenger.Hide();
+            else
+                window.Visible = false;
+        }
 
         private void OnFriendRequestReceived(string requester)
         {
