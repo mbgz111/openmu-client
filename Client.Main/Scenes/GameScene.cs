@@ -355,6 +355,7 @@ namespace Client.Main.Scenes
             _guildManager = MuGame.Network.GetGuildManager();
             GuildInfo = new GuildInfoWindow(_guildManager, MuGame.Network.GetCharacterState());
             Controls.Add(GuildInfo);
+            Controls.Add(GuildInfo.OriginalWindow);
             GuildCreate = new GuildCreateWindow();
             Controls.Add(GuildCreate);
             var friendManager = MuGame.Network.GetFriendManager();
