@@ -217,7 +217,12 @@ namespace Client.Main.Controls.UI.Gfx
         {
             slice = default;
             unscaled = default;
-            if (node.Character is not GfxSprite sprite || !_movie.File.ScalingGrids.TryGetValue(sprite.Id, out GfxRect grid))
+            if (node.Character is not GfxSprite sprite)
+                return false;
+            GfxRect grid;
+            if (node.ScalingGrid is { } ownGrid)
+                grid = ownGrid;
+            else if (!_movie.File.ScalingGrids.TryGetValue(sprite.Id, out grid))
                 return false;
 
             GfxMatrix own = node.Matrix;
@@ -481,7 +486,8 @@ namespace Client.Main.Controls.UI.Gfx
 
             // The fields are sized for the words of the game's own language; a one-line caption that is a little
             // too long for its field is set slightly smaller instead of running over the art around it.
-            if (!field.Multiline && x1 > x0)
+            bool multiline = field.Multiline || node.TextWrap;
+            if (!multiline && x1 > x0)
             {
                 float width = font.MeasureString(text).X * fontScale;
                 if (width > x1 - x0)
@@ -503,7 +509,7 @@ namespace Client.Main.Controls.UI.Gfx
             float lineHeight = (field.Height + field.Leading) * scale + 2f * scale;
             float y = y0;
             UsePremultiplied();
-            foreach (string line in Lines(text, field, font, fontScale, x1 - x0))
+            foreach (string line in Lines(text, multiline, field.WordWrap || node.TextWrap, font, fontScale, x1 - x0))
             {
                 Vector2 measured = font.MeasureString(line) * fontScale;
                 float x = field.Align switch
@@ -517,19 +523,32 @@ namespace Client.Main.Controls.UI.Gfx
                 SpriteBatch.DrawString(font, line, position + new Vector2(pixel, pixel), Color.Black * (0.8f * alpha), 0f, Vector2.Zero, fontScale, SpriteEffects.None, 0f);
                 SpriteBatch.DrawString(font, line, position, color * alpha, 0f, Vector2.Zero, fontScale, SpriteEffects.None, 0f);
                 y += lineHeight;
-                if (!field.Multiline)
+                if (!multiline)
                     break;
             }
         }
 
+        /// <summary>
+        /// Number of lines a wrapped text takes in a field <paramref name="stageWidth"/> stage pixels wide, for windows
+        /// that grow with their message. Uses the same font and wrapping as the drawing.
+        /// </summary>
+        public static int CountWrappedLines(string? text, float fieldHeight, float stageWidth)
+        {
+            if (string.IsNullOrEmpty(text))
+                return 0;
+            float scale = GfxMovie.InterfaceScale;
+            SpriteFont? font = GraphicsManager.GetUiFont(fieldHeight * scale * 0.86f, out float fontScale);
+            return font == null ? 1 : Lines(text, true, true, font, fontScale, (stageWidth - 4f) * scale).Length;
+        }
+
         private static readonly char[] LineBreaks = { '\n' };
 
-        private static string[] Lines(string text, GfxEditText field, SpriteFont font, float fontScale, float width)
+        private static string[] Lines(string text, bool multiline, bool wordWrap, SpriteFont font, float fontScale, float width)
         {
-            if (!field.Multiline)
+            if (!multiline)
                 return new[] { text };
             string[] lines = text.Replace("\r", string.Empty).Split(LineBreaks);
-            if (!field.WordWrap || width <= 0f)
+            if (!wordWrap || width <= 0f)
                 return lines;
 
             var wrapped = new System.Collections.Generic.List<string>();

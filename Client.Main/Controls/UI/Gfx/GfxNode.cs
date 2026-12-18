@@ -42,6 +42,18 @@ namespace Client.Main.Controls.UI.Gfx
         public Color? TextColor { get; set; }
 
         /// <summary>
+        /// Shows the text on several lines even when the field of the file is a one-line field (the scripts of the
+        /// file switch this on for message texts): line breaks are kept and long lines are wrapped at the field's width.
+        /// </summary>
+        public bool TextWrap { get; set; }
+
+        /// <summary>
+        /// Scaling grid of this instance, for windows whose scripts resize the frame art themselves: the art outside
+        /// the grid keeps its size when the instance is stretched. Replaces the grid of the file, if any.
+        /// </summary>
+        public GfxRect? ScalingGrid { get; set; }
+
+        /// <summary>
         /// Part of the node that is drawn, in its own coordinates (gauges that fill up, lists that scroll).
         /// </summary>
         public GfxRect? Clip { get; set; }
