@@ -19,7 +19,7 @@ namespace Client.Main.Controls.UI.Game.Hud
     /// <summary>
     /// Renders equipment durability warnings in a compact, click-through overlay.
     /// </summary>
-    public sealed class EquipmentDurabilityHud : UIControl
+    public sealed partial class EquipmentDurabilityHud : UIControl
     {
         private const int EquipmentSlotCount = 12;
         private const byte HelperSlot = 8;
@@ -146,6 +146,12 @@ namespace Client.Main.Controls.UI.Game.Hud
 
             try
             {
+                if (UseOriginal)
+                {
+                    DrawOriginal(spriteBatch);
+                    return;
+                }
+
                 _font ??= GraphicsManager.Instance.Font;
 
                 DrawPanelBackground(spriteBatch, pixel);
