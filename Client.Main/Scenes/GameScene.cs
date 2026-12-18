@@ -428,6 +428,7 @@ namespace Client.Main.Scenes
             Controls.Add(new Client.Main.Controls.UI.Game.Hud.OriginalPetFrame());
             Controls.Add(new Client.Main.Controls.UI.Game.Hud.OriginalQuestSummary());
             Controls.Add(new Client.Main.Controls.UI.Game.Hud.OriginalIllusionTempleInfo());
+            Controls.Add(new Client.Main.Controls.UI.Game.Hud.OriginalIllusionTempleScore());
 
             _fpsLabel = new LabelControl
             {
