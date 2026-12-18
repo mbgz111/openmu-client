@@ -1292,7 +1292,9 @@ struct ShadowVertexOutput
 ShadowVertexOutput ShadowVS(VertexInput input)
 {
     ShadowVertexOutput output;
-    float4 worldPos = mul(float4(input.Position, 1.0), World);
+    // Only the first three columns of World are used anywhere else, so the OpenGL build of the effect knows it as a
+    // 4x3 parameter and never uploads the fourth: w has to be written here or every caster collapses to w = 0.
+    float4 worldPos = float4(mul(float4(input.Position, 1.0), World).xyz, 1.0);
     output.Position = mul(worldPos, LightViewProjection);
     output.TexCoord = CalculateProceduralUV(worldPos.xyz, input.TexCoord) + TextureCoordinateOffset;
     output.Depth = output.Position.zw;
@@ -1307,7 +1309,7 @@ ShadowVertexOutput ShadowVS_Skinned(VertexInputSkinned input)
 {
     ShadowVertexOutput output;
     float4 localPos = mul(float4(input.Position, 1.0), LoadBone(BoneIndex(input.BoneIndices.x)));
-    float4 worldPos = mul(localPos, World);
+    float4 worldPos = float4(mul(localPos, World).xyz, 1.0);
     output.Position = mul(worldPos, LightViewProjection);
     output.TexCoord = input.TexCoord + TextureCoordinateOffset;
     output.Depth = output.Position.zw;
