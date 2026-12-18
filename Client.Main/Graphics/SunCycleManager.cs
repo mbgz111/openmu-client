@@ -80,16 +80,16 @@ namespace Client.Main.Graphics
         // Hour, light colour, sun strength, shadow strength, ambient level, ambient tint, grade lift, saturation, glow.
         private static readonly Key[] Keys =
         {
-            new(0f, MoonLight, 1.1f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
-            new(4.5f, MoonLight, 1.1f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
+            new(0f, MoonLight, 1.1f, 0.6f, 0.58f, NightTint, NightLift, 0.9f, 1.6f),
+            new(4.5f, MoonLight, 1.1f, 0.6f, 0.58f, NightTint, NightLift, 0.9f, 1.6f),
             new(SunriseHour, new Vector3(0.8f, 0.7f, 0.8f), 0f, 0f, 0.62f, new Vector3(0.88f, 0.86f, 1.02f), new Vector3(0.02f, 0.01f, 0.03f), 0.95f, 1.3f),
             new(6.75f, new Vector3(1f, 0.76f, 0.52f), 2.1f, 0.95f, 0.9f, new Vector3(1.1f, 0.96f, 0.84f), new Vector3(0.03f, 0.014f, 0.01f), 1.1f, 1.2f),
             new(8.5f, DaylightColor, 1.7f, 1f, 1.12f, DayTint, Vector3.Zero, 1.08f, 1f),
             new(16f, DaylightColor, 1.7f, 1f, 1.12f, DayTint, Vector3.Zero, 1.08f, 1f),
             new(17.75f, new Vector3(1f, 0.56f, 0.3f), 2.3f, 1f, 0.8f, new Vector3(1.18f, 0.88f, 0.7f), new Vector3(0.04f, 0.01f, 0f), 1.16f, 1.25f),
             new(SunsetHour, new Vector3(0.75f, 0.6f, 0.8f), 0f, 0f, 0.6f, new Vector3(0.9f, 0.82f, 1.02f), new Vector3(0.02f, 0.008f, 0.03f), 0.95f, 1.35f),
-            new(20.5f, MoonLight, 1.1f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
-            new(24f, MoonLight, 1.1f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
+            new(20.5f, MoonLight, 1.1f, 0.6f, 0.58f, NightTint, NightLift, 0.9f, 1.6f),
+            new(24f, MoonLight, 1.1f, 0.6f, 0.58f, NightTint, NightLift, 0.9f, 1.6f),
         };
 
         private static float _clockHour = StartHour;
