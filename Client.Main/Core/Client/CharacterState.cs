@@ -1211,6 +1211,24 @@ namespace Client.Main.Core.Client
             DuelChannelsChanged?.Invoke();
         }
 
+        /// <summary>State of a colosseum of the duel arena, as the server last told it.</summary>
+        public void GetDuelChannel(int channelIndex, out bool running, out bool open, out string player1Name, out string player2Name)
+        {
+            running = open = false;
+            player1Name = player2Name = string.Empty;
+            if (channelIndex < 0 || channelIndex >= _duelChannels.Length)
+                return;
+
+            lock (_duelLock)
+            {
+                DuelChannelInfo channel = _duelChannels[channelIndex];
+                running = channel.Enabled;
+                open = channel.Joinable;
+                player1Name = channel.Player1Name ?? string.Empty;
+                player2Name = channel.Player2Name ?? string.Empty;
+            }
+        }
+
         public void SetCurrentDuelChannel(int channelIndex)
         {
             lock (_duelLock)
