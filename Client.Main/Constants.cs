@@ -193,6 +193,10 @@ namespace Client.Main
         public static bool SUN_ENABLED = true;
         public static Vector3 SUN_DIRECTION = new Vector3(-1f, 0f, -1f);
         public static float SUN_STRENGTH = 0.35f;
+        /// <summary>New stylised models (Assets/NewModels) in place of the original ones where one exists.</summary>
+        public static bool NEW_MODELS = true;
+        /// <summary>0 = the map's baked light as it is, 1 = evenly lit ground (painted style).</summary>
+        public static float TERRAIN_LIGHT_EVENNESS = 0.6f;
         public static float SUN_SHADOW_STRENGTH = 0.6f;
         public static short[] SUN_WORLD_INDICES = new short[] { 0, 2, 7, 1, 3 };
         public static bool ENABLE_SHADOW_MAPPING;

@@ -9,6 +9,7 @@ namespace Client.Main.Objects.Worlds.Lorencia
     public class WaterSpoutObject : ModelObject
     {
         private readonly LorenciaFountainSmokeEffect _smokeEffect;
+        private bool _scrollWater = true;
 
         public WaterSpoutObject()
         {
@@ -25,15 +26,26 @@ namespace Client.Main.Objects.Worlds.Lorencia
 
         public override async Task Load()
         {
-            Model = await BMDLoader.Instance.Prepare("Object1/Waterspout01.bmd");
+            // The plaza fountain is the first of the new stylised models (Assets/NewModels): one mesh, no water layer.
+            Model = Constants.NEW_MODELS && Constants.REMASTERED_TEXTURES
+                ? await BMDLoader.Instance.Prepare(BMDLoader.NewModelPrefix + "Fountain.bmd")
+                : null;
+            if (Model != null)
+            {
+                BlendMesh = -1;
+                _scrollWater = false;
+                Light = Vector3.One;
+            }
+
+            Model ??= await BMDLoader.Instance.Prepare("Object1/Waterspout01.bmd");
             await base.Load();
         }
 
         public override void Update(GameTime gameTime)
         {
-            TextureCoordinateOffset = new Vector2(
-                0f,
-                -(float)((long)gameTime.TotalGameTime.TotalMilliseconds % 1000L) * 0.001f);
+            TextureCoordinateOffset = _scrollWater
+                ? new Vector2(0f, -(float)((long)gameTime.TotalGameTime.TotalMilliseconds % 1000L) * 0.001f)
+                : Vector2.Zero;
 
             base.Update(gameTime);
         }
