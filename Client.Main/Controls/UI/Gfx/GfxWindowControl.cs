@@ -32,6 +32,9 @@ namespace Client.Main.Controls.UI.Gfx
         public string CaptionField { get; set; } = "textField";
 
         public Action? OnClick { get; set; }
+
+        /// <summary>Run by a click with the right button (slots that are emptied that way).</summary>
+        public Action? OnRightClick { get; set; }
         public bool Enabled { get; set; } = true;
         public bool Visible { get; set; } = true;
 
@@ -102,6 +105,9 @@ namespace Client.Main.Controls.UI.Gfx
         public bool InputEnabled { get; set; } = true;
 
         public float Opacity { get; set; } = 1f;
+
+        /// <summary>Places the stage of the file on screen (virtual UI units); valid after the first update.</summary>
+        protected GfxMatrix StageTransform => _transform;
 
         /// <summary>
         /// Shows the window alone: the other instances the file keeps beside it (and beside its parents) are hidden.
@@ -229,7 +235,7 @@ namespace Client.Main.Controls.UI.Gfx
                     continue;
 
                 button.Bounds = GfxMovie.BoundsOf(button.Node, _transform);
-                if (button.Enabled && InputEnabled && button.Bounds.Contains(pointer))
+                if (button.Enabled && InputEnabled && button.Bounds.Contains(pointer) && IsShown(button.Node))
                 {
                     button.Hovered = true;
                     hovered = button;
@@ -238,6 +244,14 @@ namespace Client.Main.Controls.UI.Gfx
 
             if (pressed)
                 _pressed = hovered;
+            if (hovered?.OnRightClick != null && mouse.RightButton == ButtonState.Released
+                && previous.RightButton == ButtonState.Pressed)
+            {
+                PlayClickSound();
+                hovered.OnRightClick();
+                return;
+            }
+
             if (released)
             {
                 GfxWindowButton? clicked = _pressed != null && ReferenceEquals(_pressed, hovered) ? hovered : null;
@@ -251,6 +265,18 @@ namespace Client.Main.Controls.UI.Gfx
             }
 
             UpdateDrag(mouse, pointer, pressed, down, hovered != null);
+        }
+
+        /// <summary>False for a part inside a hidden group (another tab of the window).</summary>
+        private bool IsShown(GfxNode node)
+        {
+            for (GfxNode? current = node; current != null && !ReferenceEquals(current, Window); current = current.Parent)
+            {
+                if (!current.Visible)
+                    return false;
+            }
+
+            return true;
         }
 
         private void UpdateDrag(MouseState mouse, Point pointer, bool pressed, bool down, bool overButton)

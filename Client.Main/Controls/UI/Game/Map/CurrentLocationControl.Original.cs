@@ -135,7 +135,7 @@ namespace Client.Main.Controls.UI.Game.Map
             if (_helperRects[HelperOption].Contains(pointer))
             {
                 SoundController.Instance.PlayBuffer("Sound/iButtonClick.wav");
-                (MuGame.Instance.ActiveScene as GameScene)?.MuHelper?.Window.Toggle();
+                (MuGame.Instance.ActiveScene as GameScene)?.MuHelper?.ToggleWindow();
                 return true;
             }
 

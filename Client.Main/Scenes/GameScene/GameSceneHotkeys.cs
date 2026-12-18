@@ -306,7 +306,7 @@ namespace Client.Main.Scenes
 
         private void ToggleMuHelperWindow(HotkeyContext context)
         {
-            _scene.MuHelper?.Window.Toggle();
+            _scene.MuHelper?.ToggleWindow();
         }
 
         private void ToggleCashShop(HotkeyContext context)
