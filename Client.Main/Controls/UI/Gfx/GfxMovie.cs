@@ -179,6 +179,22 @@ namespace Client.Main.Controls.UI.Gfx
         public GfxNode? CreateExported(string exportName) =>
             File.Exports.TryGetValue(exportName, out int id) ? Instantiate(id, Root) : null;
 
+        /// <summary>
+        /// Adds a new instance of an exported character to a node, on top of its children, as the scripts of the
+        /// files do for list rows. Changing the frame of <paramref name="parent"/> afterwards drops it.
+        /// </summary>
+        public GfxNode? Attach(GfxNode parent, string exportName, string? name, float x, float y)
+        {
+            if (!File.Exports.TryGetValue(exportName, out int id))
+                return null;
+            GfxNode node = Instantiate(id, parent);
+            node.Name = name;
+            node.Depth = parent.Children.Count > 0 ? parent.Children[^1].Depth + 1 : 1;
+            node.Matrix = new GfxMatrix(1f, 0f, 0f, 1f, x, y);
+            parent.Children.Add(node);
+            return node;
+        }
+
         /// <summary>Atlas piece behind a bitmap id of a fill: the texture, its rectangle and its nominal size.</summary>
         internal bool TryGetBitmap(int bitmapId, out Texture2D? texture, out RectangleF source, out Vector2 size)
         {
