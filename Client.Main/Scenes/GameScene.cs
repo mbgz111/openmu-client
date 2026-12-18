@@ -1323,6 +1323,13 @@ namespace Client.Main.Scenes
                 _modernMasteryWasInteractive = _masteryTree?.Interactive == true;
             }
 
+            // The game's own interface has no frame-rate or ping readout on screen (the debug panel still has them).
+            bool readouts = currentTheme != UiThemeId.Original;
+            if (_fpsLabel != null)
+                _fpsLabel.Visible = readouts;
+            if (_pingLabel != null)
+                _pingLabel.Visible = readouts;
+
             // Keep the Modern control alive as the shared quick-slot state owner, but never
             // let it draw or consume pointer input while Classic is active.
             if (_modernHud != null)
