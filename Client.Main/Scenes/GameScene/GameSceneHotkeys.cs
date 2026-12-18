@@ -187,6 +187,7 @@ namespace Client.Main.Scenes
             hotkeys.OnKeyPressed(Keys.N, ToggleGensWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.Home, ToggleMuHelperWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.X, ToggleCashShop, when: WhenNotUiInput);
+            hotkeys.OnKeyPressed(Keys.O, OpenOptions, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.Tab, ToggleMiniMap, when: WhenMiniMapToggle);
             hotkeys.OnKeyPressed(Keys.Enter, OpenChatInput, when: WhenNotUiInput);
         }
@@ -239,6 +240,12 @@ namespace Client.Main.Scenes
 
             _pauseMenu.Visible = true;
             _pauseMenu.BringToFront();
+        }
+
+        private void OpenOptions(HotkeyContext context)
+        {
+            if (_pauseMenu != null && !_pauseMenu.Visible)
+                _pauseMenu.OpenOnSettings();
         }
 
         private void ToggleInventory(HotkeyContext context)

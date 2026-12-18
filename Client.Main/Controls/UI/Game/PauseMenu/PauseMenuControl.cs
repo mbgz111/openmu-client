@@ -2,6 +2,7 @@ using System;
 using Client.Main.Controllers;
 using Client.Main.Controls.UI.Common;
 using Client.Main.Controls.UI.Game.PauseMenu.Settings;
+using Client.Main.Controls.UI.Gfx;
 using Client.Main.Controls.UI.Ornate;
 using Client.Main.Models;
 using Microsoft.Xna.Framework;
@@ -17,8 +18,10 @@ namespace Client.Main.Controls.UI.Game.PauseMenu
         private const float FadeSeconds = 0.18f;
 
         private readonly OrnateMenuWindow _menu;
+        private readonly GfxWindowControl _originalMenu;
         private readonly SettingsWindow _settings;
         private bool _wasVisible;
+        private bool _openOnSettings;
         private float _openSeconds;
 
         public event EventHandler ResumeClicked;
@@ -54,6 +57,24 @@ namespace Client.Main.Controls.UI.Game.PauseMenu
             };
             Controls.Add(_menu);
 
+            // The game's own system menu (Original interface): exit, server, character and close, as in the file.
+            // The options are a window of their own there, opened with the O key.
+            _originalMenu = new GfxWindowControl("SystemMenu", "g_mcSystemMenu.mcSystemMenu", new Point(304, 290))
+            {
+                Align = ControlAlign.HorizontalCenter | ControlAlign.VerticalCenter,
+                Visible = false
+            };
+            _originalMenu.SetText("tfTitle.textField", "System Menu");
+            _originalMenu.AddButton("btnExit", "Exit Game", () => _ = ExitAsync());
+            _originalMenu.AddButton("btnServerSelect", "Select Server", () =>
+            {
+                ServerSelectClicked?.Invoke(this, EventArgs.Empty);
+                _ = HandleReturnToServerSelectAsync();
+            });
+            _originalMenu.AddButton("btnCharSelect", "Select Character", () => _ = ReturnToCharacterSelectAsync());
+            _originalMenu.AddButton("btnClose", "Close", ResumeGame);
+            Controls.Add(_originalMenu);
+
             _settings = new SettingsWindow { Visible = false };
             _settings.BackRequested += (_, _) => CloseSettings();
             _settings.ResumeRequested += (_, _) => ResumeGame();
@@ -66,6 +87,23 @@ namespace Client.Main.Controls.UI.Game.PauseMenu
         internal int SettingsCategoryCount => _settings.CategoryCount;
 
         private float Opacity => MathHelper.Clamp(_openSeconds / FadeSeconds, 0f, 1f);
+
+        private bool UseOriginalMenu => UiThemeManager.CurrentId == UiThemeId.Original && _originalMenu.Available;
+
+        private void ShowMenu(bool visible)
+        {
+            bool original = UseOriginalMenu;
+            _menu.Visible = visible && !original;
+            _originalMenu.Visible = visible && original;
+        }
+
+        /// <summary>Opens the overlay directly on the options (the O key of the game).</summary>
+        public void OpenOnSettings()
+        {
+            _openOnSettings = true;
+            Visible = true;
+            BringToFront();
+        }
 
         /// <summary>ESC inside the menu: leave the settings window first, then close the menu.</summary>
         public void HandleEscape()
@@ -88,13 +126,13 @@ namespace Client.Main.Controls.UI.Game.PauseMenu
             OptionsClicked?.Invoke(this, EventArgs.Empty);
             _settings.Reopen();
             _settings.Visible = true;
-            _menu.Visible = false;
+            ShowMenu(false);
         }
 
         public void CloseSettings()
         {
             _settings.Visible = false;
-            _menu.Visible = true;
+            ShowMenu(true);
         }
 
         /// <summary>Diagnostics: show the settings window on the given category.</summary>
@@ -119,15 +157,22 @@ namespace Client.Main.Controls.UI.Game.PauseMenu
             {
                 // Freshly opened: always start on the game menu and fade in.
                 _openSeconds = 0f;
-                CloseSettings();
+                if (_openOnSettings)
+                    OpenSettings();
+                else
+                    CloseSettings();
+                _openOnSettings = false;
             }
             _wasVisible = Visible;
+            if (Visible)
+                ShowMenu(!_settings.Visible); // follows a change of the interface style made in the options
 
             if (Visible)
                 _openSeconds += (float)gameTime.ElapsedGameTime.TotalSeconds;
 
-            _menu.Opacity = _settings.Opacity = Opacity;
+            _menu.Opacity = _settings.Opacity = _originalMenu.Opacity = Opacity;
             _menu.Busy = IsBusy;
+            _originalMenu.InputEnabled = !IsBusy;
 
             base.Update(gameTime);
         }
@@ -138,7 +183,9 @@ namespace Client.Main.Controls.UI.Game.PauseMenu
                 return;
 
             float a = Opacity;
-            UiDrawHelper.DrawVerticalGradient(GraphicsManager.Instance.Sprite, DisplayRectangle,
+            // The system menu of the game opens over the running world without darkening it.
+            if (!_originalMenu.Visible)
+                UiDrawHelper.DrawVerticalGradient(GraphicsManager.Instance.Sprite, DisplayRectangle,
                 new Color(4, 5, 8) * (0.66f * a), Color.Black * (0.88f * a), 20);
 
             base.Draw(gameTime);
