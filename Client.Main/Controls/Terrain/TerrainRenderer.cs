@@ -1339,6 +1339,7 @@ namespace Client.Main.Controls.Terrain
             effect.Parameters["AmbientLight"]?.SetValue(new Vector3(ambientValue));
             // GlobalLightMultiplier dims vertex color lighting for day-night cycle
             effect.Parameters["GlobalLightMultiplier"]?.SetValue(SunCycleManager.AmbientMultiplier);
+            effect.Parameters["GlobalLightTint"]?.SetValue(SunCycleManager.AmbientTint);
             Vector3 sunDir = GraphicsManager.Instance.ShadowMapRenderer?.LightDirection ?? Constants.SUN_DIRECTION;
             if (sunDir.LengthSquared() < 0.0001f)
                 sunDir = new Vector3(1f, 0f, -0.6f);

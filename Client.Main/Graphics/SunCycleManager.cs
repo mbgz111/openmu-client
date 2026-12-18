@@ -72,22 +72,24 @@ namespace Client.Main.Graphics
         }
 
         private static readonly Vector3 MoonLight = new(0.55f, 0.68f, 1f);
-        private static readonly Vector3 NightTint = new(0.56f, 0.76f, 1.28f);
+        private static readonly Vector3 NightTint = new(0.58f, 0.8f, 1.34f);
+        // The day of the cycle is a sunnier one than the flat classic light: stronger sun, a touch more colour.
+        private static readonly Vector3 DayTint = new(1.03f, 1.01f, 0.96f);
         private static readonly Vector3 NightLift = new(0f, 0.012f, 0.045f);
 
-        // Hour, light colour, sun strength, shadow strength, ambient, grade tint, grade lift, saturation, glow.
+        // Hour, light colour, sun strength, shadow strength, ambient level, ambient tint, grade lift, saturation, glow.
         private static readonly Key[] Keys =
         {
-            new(0f, MoonLight, 0.9f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
-            new(4.5f, MoonLight, 0.9f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
+            new(0f, MoonLight, 1.1f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
+            new(4.5f, MoonLight, 1.1f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
             new(SunriseHour, new Vector3(0.8f, 0.7f, 0.8f), 0f, 0f, 0.62f, new Vector3(0.88f, 0.86f, 1.02f), new Vector3(0.02f, 0.01f, 0.03f), 0.95f, 1.3f),
-            new(6.75f, new Vector3(1f, 0.72f, 0.5f), 1.3f, 0.9f, 0.82f, new Vector3(1.06f, 0.93f, 0.86f), new Vector3(0.03f, 0.012f, 0.01f), 1.08f, 1.2f),
-            new(8.5f, DaylightColor, 1f, 1f, 1f, Vector3.One, Vector3.Zero, 1f, 1f),
-            new(16f, DaylightColor, 1f, 1f, 1f, Vector3.One, Vector3.Zero, 1f, 1f),
-            new(17.75f, new Vector3(1f, 0.62f, 0.36f), 1.4f, 0.95f, 0.84f, new Vector3(1.1f, 0.9f, 0.76f), new Vector3(0.035f, 0.01f, 0f), 1.12f, 1.25f),
+            new(6.75f, new Vector3(1f, 0.76f, 0.52f), 2.1f, 0.95f, 0.9f, new Vector3(1.1f, 0.96f, 0.84f), new Vector3(0.03f, 0.014f, 0.01f), 1.1f, 1.2f),
+            new(8.5f, DaylightColor, 1.7f, 1f, 1.12f, DayTint, Vector3.Zero, 1.08f, 1f),
+            new(16f, DaylightColor, 1.7f, 1f, 1.12f, DayTint, Vector3.Zero, 1.08f, 1f),
+            new(17.75f, new Vector3(1f, 0.56f, 0.3f), 2.3f, 1f, 0.8f, new Vector3(1.18f, 0.88f, 0.7f), new Vector3(0.04f, 0.01f, 0f), 1.16f, 1.25f),
             new(SunsetHour, new Vector3(0.75f, 0.6f, 0.8f), 0f, 0f, 0.6f, new Vector3(0.9f, 0.82f, 1.02f), new Vector3(0.02f, 0.008f, 0.03f), 0.95f, 1.35f),
-            new(20.5f, MoonLight, 0.9f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
-            new(24f, MoonLight, 0.9f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
+            new(20.5f, MoonLight, 1.1f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
+            new(24f, MoonLight, 1.1f, 0.6f, 0.5f, NightTint, NightLift, 0.9f, 1.6f),
         };
 
         private static float _clockHour = StartHour;
@@ -137,8 +139,17 @@ namespace Client.Main.Graphics
         /// <summary>Colour of the sun or the moon.</summary>
         public static Vector3 LightColor { get; private set; } = DaylightColor;
 
+        /// <summary>
+        /// Colour of the light that is everywhere at this hour: gold in the morning, orange at sunset, blue under
+        /// the moon. It colours the baked light of the ground and the ambient light of the models, so the lamps
+        /// and fires added on top keep their own warm colour.
+        /// </summary>
+        public static Vector3 AmbientTint { get; private set; } = Vector3.One;
+
+        /// <summary><see cref="AmbientTint"/> at the level of the hour (<see cref="AmbientMultiplier"/>).</summary>
+        public static Vector3 AmbientColor => AmbientTint * AmbientMultiplier;
+
         /// <summary>Colour grade of the hour, applied on top of the world's own grade.</summary>
-        public static Vector3 GradeTint { get; private set; } = Vector3.One;
         public static Vector3 GradeLift { get; private set; } = Vector3.Zero;
         public static float GradeSaturation { get; private set; } = 1f;
 
@@ -213,7 +224,7 @@ namespace Client.Main.Graphics
             SunStrengthMultiplier = key.Sun;
             ShadowStrengthMultiplier = key.Shadow;
             AmbientMultiplier = key.Ambient;
-            GradeTint = key.Tint;
+            AmbientTint = key.Tint;
             GradeLift = key.Lift;
             GradeSaturation = key.Saturation;
             GlowMultiplier = key.Glow;
@@ -299,7 +310,7 @@ namespace Client.Main.Graphics
             ShadowStrengthMultiplier = 1f;
             AmbientMultiplier = 1f;
             LightColor = DaylightColor;
-            GradeTint = Vector3.One;
+            AmbientTint = Vector3.One;
             GradeLift = Vector3.Zero;
             GradeSaturation = 1f;
             GlowMultiplier = 1f;

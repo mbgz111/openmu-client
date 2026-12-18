@@ -590,6 +590,7 @@ namespace Client.Main.Controls.Terrain
             effect.Parameters["WorldViewProjection"]?.SetValue(Camera.Instance.ViewProjection);
             effect.Parameters["ShadowMaskViewProjection"]?.SetValue(hasMask ? GroundShadowMask.ViewProjection : Matrix.Identity);
             effect.Parameters["ShadowStrength"]?.SetValue(hasMask ? GrassShadowStrength : 0f);
+            effect.Parameters["LightShift"]?.SetValue(Graphics.SunCycleManager.AmbientColor - Vector3.One);
             (effect.Parameters["ShadowMask"] ?? effect.Parameters["ShadowMaskSampler"])?.SetValue(
                 hasMask ? GroundShadowMask.Texture : GraphicsManager.Instance.Pixel);
         }
