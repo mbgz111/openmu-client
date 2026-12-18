@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Client.Main.Controllers;
 using Client.Main.Controls.UI.Game.Common;
@@ -83,6 +84,9 @@ namespace Client.Main.Controls.UI.Game
         private int _freeSlots;
         private uint _zen;
 
+        private readonly List<(int Row, byte Slot, int Pieces)> _packList = new();
+        private OriginalLahapWindow? _original;
+
         private CharacterState? _state;
         private volatile bool _dirty = true;
         private bool _closeHovered;
@@ -111,14 +115,61 @@ namespace Client.Main.Controls.UI.Game
         {
             AttachState();
             Refresh();
+
+            // With the Original interface the jewels are combined in the game's own window.
+            if (OriginalLahapWindow.Usable && MuGame.Instance?.ActiveScene is { } scene)
+            {
+                if (Visible) Hide();
+                _original ??= new OriginalLahapWindow(this);
+                if (!ReferenceEquals(_original.Parent, scene))
+                    scene.Controls.Add(_original);
+                _original.Open();
+                return;
+            }
+
+            if (_original != null) _original.Visible = false;
             Visible = true;
             BringToFront();
+        }
+
+        /// <summary>True while either form of the window is on screen.</summary>
+        public bool IsOpen => Visible || _original?.Visible == true;
+
+        // ─────────────────────────────── For the game's own window ───────────────────────────────
+
+        internal static int JewelCount => Mixes.Length;
+        internal static string JewelName(int row) => Mixes[row].Name;
+        internal static uint CombineFee(int button) => (uint)(button + 1) * CombineFeePerTen;
+        internal static uint DismantleFee => UnpackFee;
+        internal int Singles(int row) => _singles[row];
+        internal uint Zen => _zen;
+        internal int FreeSlots => _freeSlots;
+
+        /// <summary>Every pack in the inventory, in slot order.</summary>
+        internal IReadOnlyList<(int Row, byte Slot, int Pieces)> PackList => _packList;
+
+        internal void RefreshIfDirty()
+        {
+            if (_dirty) Refresh();
+        }
+
+        internal bool CanCombine(int row, int button) => CanUse(row, button, out _);
+
+        internal void Combine(int row, int button) => OnButtonClicked(row, button);
+
+        /// <summary>Unpacks the pack in the given inventory slot.</summary>
+        internal void Dismantle(int row, byte slot)
+        {
+            var service = MuGame.Network?.GetCharacterService();
+            if (service?.IsNpcDialogOpen != true) return;
+            _ = service.SendLahapJewelMixRequestAsync(LahapJewelMixRequest.MixType.Unmix,
+                (LahapJewelMixRequest.ItemType)Mixes[row].Number, LahapJewelMixRequest.StackSize.Ten, slot);
         }
 
         /// <summary>Closes the window and ends the Lahap NPC dialog on the server.</summary>
         public void CloseWindow()
         {
-            if (!Visible) return;
+            if (!IsOpen) return;
             Hide();
             var service = MuGame.Network?.GetCharacterService();
             if (service != null) _ = service.SendCloseNpcRequestAsync();
@@ -126,6 +177,7 @@ namespace Client.Main.Controls.UI.Game
 
         private void Hide()
         {
+            if (_original != null) _original.Visible = false;
             Visible = false;
             _isDragging = false;
             _closeHovered = false;
@@ -178,6 +230,7 @@ namespace Client.Main.Controls.UI.Game
             Array.Clear(_packs);
             Array.Clear(_firstPackPieces);
             Array.Fill(_firstPackSlot, (byte)0xFF);
+            _packList.Clear();
             _freeSlots = 0;
             _zen = _state?.InventoryZen ?? 0;
             if (_state == null) return;
@@ -206,6 +259,7 @@ namespace Client.Main.Controls.UI.Game
                     if (group == PackGroup && number == mix.Pack)
                     {
                         _packs[i]++;
+                        _packList.Add((i, entry.Key, (ItemDatabase.ParseItemDetails(data).Level + 1) * 10));
                         if (entry.Key < _firstPackSlot[i])
                         {
                             // Pack level 0/1/2 holds 10/20/30 jewels.
@@ -216,6 +270,8 @@ namespace Client.Main.Controls.UI.Game
                     }
                 }
             }
+
+            _packList.Sort((a, b) => a.Slot.CompareTo(b.Slot));
 
             foreach (bool used in occupied)
             {
