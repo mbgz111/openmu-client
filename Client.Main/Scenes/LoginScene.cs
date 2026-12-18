@@ -19,7 +19,7 @@ using System.Threading.Tasks;
 
 namespace Client.Main.Scenes
 {
-    public class LoginScene : BaseScene
+    public partial class LoginScene : BaseScene
     {
         // Fields
         private LoginDialog _loginDialog;
@@ -64,6 +64,7 @@ namespace Client.Main.Scenes
             _loginDialog.CancelAttempt += LoginDialog_CancelAttempt;
             Controls.Add(_loginDialog);
             UiThemeManager.ThemeChanged += LoginScene_ThemeChanged;
+            InitializeOriginalChrome();
 
             // Server selection UI elements are initialized later in InitializeServerSelectionUI
             _nonEventGroup = null;
@@ -192,6 +193,7 @@ namespace Client.Main.Scenes
         private void LoginScene_ThemeChanged(object sender, UiThemeChangedEventArgs e)
         {
             _statusLabel.TextColor = Color.Yellow;
+            ApplyOriginalChrome();
             ApplyServerSelectionLayout();
         }
 
@@ -374,7 +376,8 @@ namespace Client.Main.Scenes
             bool showLogin = showLoginDialog && !hideAll;
 
             if (_nonEventGroup != null) _nonEventGroup.Visible = showSelection && !showLogin;
-            if (_eventGroup != null) _eventGroup.Visible = showSelection && !showLogin;
+            // The server sends a single list; the Original interface shows no second group repeating it.
+            if (_eventGroup != null) _eventGroup.Visible = showSelection && !showLogin && !IsOriginalTheme;
             if (_loginDialog != null)
             {
                 _loginDialog.Visible = showLogin;
@@ -436,7 +439,7 @@ namespace Client.Main.Scenes
             if (_nonEventGroup != null)
                 _nonEventGroup.Visible = true;
             if (_eventGroup != null)
-                _eventGroup.Visible = true;
+                _eventGroup.Visible = !IsOriginalTheme;
             if (_serverList != null)
                 _serverList.Visible = hasServers;
         }

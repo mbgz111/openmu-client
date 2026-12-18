@@ -26,7 +26,7 @@ using System.Threading.Tasks;
 
 namespace Client.Main.Scenes
 {
-    public class SelectCharacterScene : BaseScene
+    public partial class SelectCharacterScene : BaseScene
     {
         // Fields
         private readonly List<(string Name, CharacterClassNumber Class, ushort Level, byte[] Appearance)> _characters;
@@ -157,6 +157,8 @@ namespace Client.Main.Scenes
             _classicSelectionChrome.DeleteClicked += OnDeleteCharacterButtonClick;
             _classicSelectionChrome.BackClicked += OnExitButtonClick;
             Controls.Add(_classicSelectionChrome);
+
+            InitializeOriginalChrome();
         }
 
         private bool IsSelectionReady =>
@@ -168,10 +170,11 @@ namespace Client.Main.Scenes
             if (_roster == null)
                 return;
 
-            bool classic = UiThemeManager.CurrentId == UiThemeId.Classic;
+            // Classic and Original bring their own screen; the roster and its buttons belong to Modern.
+            bool classic = UiThemeManager.CurrentId == UiThemeId.Classic || UsesOriginalChrome;
             bool ready = IsSelectionReady;
             bool modalOpen = _characterCreationDialog != null || _deletionDialog != null;
-            bool creating = _creationWindow != null; // the creation window takes the roster's place
+            bool creating = _creationWindow != null || _originalCreationDialog != null; // the creation window takes the roster's place
 
             _roster.Visible = !classic && ready && !creating;
             _roster.Busy = modalOpen;
@@ -185,6 +188,7 @@ namespace Client.Main.Scenes
 
             if (classic)
                 UpdateClassicSelectionState();
+            UpdateOriginalSelectionState();
         }
 
         private void HandleUiThemeChanged(object sender, UiThemeChangedEventArgs e)
@@ -795,11 +799,13 @@ namespace Client.Main.Scenes
 
         private void OnCreateCharacterButtonClick(object sender, EventArgs e)
         {
-            if (_characterCreationDialog != null || _creationWindow != null)
+            if (_characterCreationDialog != null || _creationWindow != null || _originalCreationDialog != null)
                 return;
 
             _logger.LogInformation("Opening character creation...");
-            if (UiThemeManager.CurrentId == UiThemeId.Classic)
+            if (UsesOriginalChrome)
+                _ = OpenOriginalCreationAsync();
+            else if (UiThemeManager.CurrentId == UiThemeId.Classic)
                 _ = OpenClassicCreationAsync();
             else
                 _ = OpenModernCreationAsync();
@@ -971,7 +977,14 @@ namespace Client.Main.Scenes
             var character = _characters[index];
             _logger.LogInformation("Delete requested for character '{Name}'.", character.Name);
 
-            if (UiThemeManager.CurrentId == UiThemeId.Classic)
+            if (UsesOriginalChrome)
+            {
+                var dialog = new OriginalCharacterDeletionDialog(character.Name);
+                dialog.DeleteConfirmed += (_, code) => ConfirmDeletion(character.Name, code);
+                dialog.CancelRequested += (_, _) => CloseDeletionDialog();
+                _deletionDialog = dialog;
+            }
+            else if (UiThemeManager.CurrentId == UiThemeId.Classic)
             {
                 var dialog = new CharacterDeletionDialog(character.Name);
                 dialog.DeleteConfirmed += (_, code) => ConfirmDeletion(character.Name, code);
@@ -989,6 +1002,7 @@ namespace Client.Main.Scenes
             Controls.Add(_deletionDialog);
             _deletionDialog.BringToFront();
             (_deletionDialog as CharacterDeletionWindow)?.FocusCode();
+            (_deletionDialog as OriginalCharacterDeletionDialog)?.FocusCode();
             Cursor?.BringToFront();
 
             if (_selectWorld != null)
@@ -1049,6 +1063,8 @@ namespace Client.Main.Scenes
                 _creationWindow.Dispose();
                 _creationWindow = null;
             }
+
+            CloseOriginalCreationDialog();
 
             _selectWorld?.HideCreateRoleFace();
             SetSelectionCharactersVisible(true);

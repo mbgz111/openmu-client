@@ -22,7 +22,7 @@ namespace Client.Main.Controls.UI.Gfx
             OnClick = onClick;
         }
 
-        /// <summary>Instance path below the window ("btnClose", "mcFrame.btnOk").</summary>
+        /// <summary>Instance path below the window ("btnClose", "mcFrame.btnOk"); empty = the window itself is the button.</summary>
         public string Path { get; }
 
         /// <summary>Text of the caption field of the button; null leaves the button without text.</summary>
@@ -100,6 +100,12 @@ namespace Client.Main.Controls.UI.Gfx
 
         public float Opacity { get; set; } = 1f;
 
+        /// <summary>
+        /// Shows the window alone: the other instances the file keeps beside it (and beside its parents) are hidden.
+        /// For files that hold several windows on one stage.
+        /// </summary>
+        public bool Solo { get; init; }
+
         public IReadOnlyList<GfxWindowButton> Buttons => _buttons;
 
         public GfxWindowButton AddButton(string path, string? caption, Action? onClick)
@@ -116,8 +122,26 @@ namespace Client.Main.Controls.UI.Gfx
         public void Hide(string path)
         {
             _hidden.Add(path);
-            if (Window?.Find(path) is { } node)
+            if (Resolve(path) is { } node)
                 node.Visible = false;
+        }
+
+        /// <summary>
+        /// Instance below the window by path. When the first name is not a direct child (the file wraps it in
+        /// unnamed instances), it is searched in the whole window.
+        /// </summary>
+        protected GfxNode? Resolve(string path)
+        {
+            if (Window == null)
+                return null;
+            if (path.Length == 0)
+                return Window;
+            if (Window.Find(path) is { } direct)
+                return direct;
+
+            int dot = path.IndexOf('.');
+            GfxNode? first = Window.FindDeep(dot < 0 ? path : path[..dot]);
+            return dot < 0 || first == null ? first : first.Find(path[(dot + 1)..]);
         }
 
         /// <summary>Called once when the file is loaded and <see cref="Window"/> is set.</summary>
@@ -142,7 +166,7 @@ namespace Client.Main.Controls.UI.Gfx
                 return;
 
             Movie = _load.Result;
-            GfxNode? window = Movie.Find(_windowPath);
+            GfxNode? window = Movie.Find(_windowPath) ?? Movie.Root.FindDeep(_windowPath);
             if (window == null)
             {
                 _available = false;
@@ -151,15 +175,24 @@ namespace Client.Main.Controls.UI.Gfx
 
             // The stage of the file places the window somewhere; the control places it itself.
             for (GfxNode? node = window; node != null; node = node.Parent)
-                node.MoveTo(0f, 0f);
-
-            foreach (string path in _hidden)
             {
-                if (window.Find(path) is { } node)
-                    node.Visible = false;
+                node.MoveTo(0f, 0f);
+                if (!Solo || node.Parent == null)
+                    continue;
+                foreach (GfxNode sibling in node.Parent.Children)
+                {
+                    if (!ReferenceEquals(sibling, node))
+                        sibling.Visible = false;
+                }
             }
 
             Window = window;
+            foreach (string path in _hidden)
+            {
+                if (Resolve(path) is { } node)
+                    node.Visible = false;
+            }
+
             OnLoaded();
         }
 
@@ -184,7 +217,7 @@ namespace Client.Main.Controls.UI.Gfx
             GfxWindowButton? hovered = null;
             foreach (GfxWindowButton button in _buttons)
             {
-                button.Node ??= Window.Find(button.Path);
+                button.Node ??= Resolve(button.Path);
                 button.Hovered = false;
                 if (button.Node == null)
                     continue;
@@ -275,7 +308,7 @@ namespace Client.Main.Controls.UI.Gfx
 
             foreach (KeyValuePair<string, string?> text in _texts)
             {
-                if (Window.Find(text.Key) is { } node)
+                if (Resolve(text.Key) is { } node)
                     node.Text = text.Value;
             }
 

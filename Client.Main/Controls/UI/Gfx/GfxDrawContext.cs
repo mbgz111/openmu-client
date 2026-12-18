@@ -461,6 +461,15 @@ namespace Client.Main.Controls.UI.Gfx
                 return;
 
             float scale = MathF.Abs(world.D);
+            // A label, input or text area stretched to its size on the stage (different scale in width and height)
+            // resizes its field and keeps the text at its own size, so the stretch is taken out again.
+            if (node.Parent is { } owner)
+            {
+                float stretchX = MathF.Abs(owner.Matrix.A), stretchY = MathF.Abs(owner.Matrix.D);
+                if (stretchY > 1e-4f && MathF.Abs(stretchX - stretchY) > 0.02f)
+                    scale /= stretchY;
+            }
+
             // The height of a text field is the font size in pixels; the UI fonts are sized in points of the same grid.
             float size = field.Height * scale * 0.86f;
             SpriteFont? font = GraphicsManager.GetUiFont(size, out float fontScale);
