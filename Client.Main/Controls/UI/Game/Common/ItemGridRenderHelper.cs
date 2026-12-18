@@ -26,6 +26,10 @@ namespace Client.Main.Controls.UI.Game.Common
             return new Point(slotX, slotY);
         }
 
+        /// <summary>Hover colours of the game's own windows (Original interface): a faint warm light on the bare cells.</summary>
+        public static readonly Color OriginalSlotHover = new Color(255, 214, 128) * 0.12f;
+        public static readonly Color OriginalItemHover = new Color(255, 214, 128) * 0.56f;
+
         public static void DrawGridOverlays(
             SpriteBatch spriteBatch,
             Texture2D pixel,

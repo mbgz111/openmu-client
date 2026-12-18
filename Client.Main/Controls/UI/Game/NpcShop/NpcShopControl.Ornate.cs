@@ -143,7 +143,7 @@ namespace Client.Main.Controls.UI.Game
                 NpcShopOpen = true,
             });
 
-            var itemRect = new Rectangle(
+            var itemRect = IsOriginal ? OriginalItemRect(_hoveredItem) : new Rectangle(
                 DisplayRectangle.X + _gridRect.X + _hoveredItem.GridPosition.X * SHOP_SQUARE_WIDTH,
                 DisplayRectangle.Y + _gridRect.Y + _hoveredItem.GridPosition.Y * SHOP_SQUARE_HEIGHT,
                 _hoveredItem.Definition.Width * SHOP_SQUARE_WIDTH,

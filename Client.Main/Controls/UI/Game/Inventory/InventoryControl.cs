@@ -2620,8 +2620,8 @@ namespace Client.Main.Controls.UI.Game.Inventory
                     _hoveredSlot,
                     INVENTORY_SQUARE_WIDTH,
                     INVENTORY_SQUARE_HEIGHT,
-                    Theme.SlotHover,
-                    Theme.Secondary,
+                    IsOriginal ? ItemGridRenderHelper.OriginalSlotHover : Theme.SlotHover,
+                    IsOriginal ? ItemGridRenderHelper.OriginalItemHover : Theme.Secondary,
                     Alpha);
             }
         }
