@@ -68,7 +68,7 @@ namespace Client.Main.Controls.UI.Game
         }
 
         /// <summary>The dialogs of the other themes write their labels in capitals; the game writes them plainly.</summary>
-        private static string Plain(string text) =>
+        internal static string Plain(string text) =>
             text.Length > 1 && text == text.ToUpperInvariant()
                 ? CultureInfo.InvariantCulture.TextInfo.ToTitleCase(text.ToLowerInvariant())
                 : text;
