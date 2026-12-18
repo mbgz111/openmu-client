@@ -358,6 +358,7 @@ namespace Client.Main.Scenes
             Controls.Add(GuildInfo.OriginalWindow);
             GuildCreate = new GuildCreateWindow();
             Controls.Add(GuildCreate);
+            Controls.Add(GuildCreate.OriginalWindow);
             var friendManager = MuGame.Network.GetFriendManager();
             FriendList = new FriendListWindow(friendManager);
             Controls.Add(FriendList);
@@ -1486,6 +1487,7 @@ namespace Client.Main.Scenes
         {
             var service = MuGame.Network?.GetCharacterService();
             if (service == null) return;
+            if (GuildCreate?.ShowMasterDialog() == true) return;
             RequestDialog.Show(
                 "Do you want to create a guild?",
                 onAccept: () => _ = AcceptGuildMasterDialogAsync(service),
@@ -1497,7 +1499,7 @@ namespace Client.Main.Scenes
         /// (GuildMasterAnswerAction), while talking to the NPC leaves it in NpcDialogOpened. Closing the
         /// NPC dialog first (0x31) makes the "create" answer work; the original server accepted it directly.
         /// </summary>
-        private static async System.Threading.Tasks.Task AcceptGuildMasterDialogAsync(Client.Main.Networking.Services.CharacterService service)
+        internal static async System.Threading.Tasks.Task AcceptGuildMasterDialogAsync(Client.Main.Networking.Services.CharacterService service)
         {
             await service.SendCloseNpcRequestAsync();
             await service.SendGuildMasterAnswerAsync(true);
