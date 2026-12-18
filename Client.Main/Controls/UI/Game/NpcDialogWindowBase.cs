@@ -22,6 +22,13 @@ namespace Client.Main.Controls.UI.Game
         private readonly int _bodyHeight;
         private readonly List<(Rectangle Local, Func<string> Text, Func<bool> Enabled, Action Click)> _buttons = new();
         private int _hovered = -1;
+        private OriginalNpcDialog? _original;
+
+        /// <summary>The title, for the game's own window.</summary>
+        internal string DialogTitle => Title;
+
+        /// <summary>The buttons in the order they were added, for the game's own window.</summary>
+        internal IReadOnlyList<(Rectangle Local, Func<string> Text, Func<bool> Enabled, Action Click)> DialogButtons => _buttons;
 
         protected NpcDialogWindowBase(int bodyHeight, int buttonRows)
             : base(Width, HeaderHeight + 10 + bodyHeight + buttonRows * (ButtonHeight + 8) + Pad)
@@ -48,10 +55,30 @@ namespace Client.Main.Controls.UI.Game
 
         protected void AddCloseButton(int row, int column, int columns) => AddButton(row, column, columns, () => "CLOSE", () => true, Hide);
 
+        /// <summary>With the Original interface the dialog shows in the game's own NPC window.</summary>
+        public override void Show()
+        {
+            if (OriginalNpcDialog.Usable && MuGame.Instance?.ActiveScene is { } scene)
+            {
+                if (Visible) base.Hide();
+                _original ??= new OriginalNpcDialog(this);
+                if (!ReferenceEquals(_original.Parent, scene))
+                    scene.Controls.Add(_original);
+                if (!_original.Visible)
+                    _original.Open();
+                return;
+            }
+
+            if (_original != null) _original.Visible = false;
+            base.Show();
+        }
+
         public override void Hide()
         {
-            if (!Visible) return;
-            base.Hide();
+            bool original = _original?.Visible == true;
+            if (!Visible && !original) return;
+            if (original) _original!.Visible = false;
+            if (Visible) base.Hide();
             var service = MuGame.Network?.GetCharacterService();
             if (service?.IsNpcDialogOpen == true) _ = service.SendCloseNpcRequestAsync();
         }
