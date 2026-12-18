@@ -43,6 +43,8 @@ namespace Client.Main.Helpers
         private const int BarSegments = 8;
         private const int MaxRetainedQueueCapacity = 512;
         private static readonly List<QueuedNameplate> s_queue = new(256);
+        private static readonly (string Text, Color Color)[] s_originalLine = new (string, Color)[1];
+
         public static int LastFrameQueuedNameplates { get; private set; }
 
         private static class Theme
@@ -152,6 +154,24 @@ namespace Client.Main.Helpers
                     var screen = entry.Screen;
                     screen.X *= targetScale;
                     screen.Y *= targetScale;
+                    if (Client.Main.Controls.UI.Gfx.GfxOverhead.Ready)
+                    {
+                        // Original interface: names without a box and the health bar of the game's own file.
+                        var at = new Vector2(screen.X, screen.Y);
+                        if (entry.HoverLabel)
+                        {
+                            s_originalLine[0] = (entry.Name, new Color(176, 224, 230));
+                            Client.Main.Controls.UI.Gfx.GfxOverhead.DrawName(spriteBatch, at, s_originalLine);
+                        }
+                        else
+                        {
+                            at.Y -= BaseBarOffsetY * entry.RenderScale * targetScale;
+                            Client.Main.Controls.UI.Gfx.GfxOverhead.DrawMonster(spriteBatch, at, entry.Name, entry.HealthFraction);
+                        }
+
+                        continue;
+                    }
+
                     if (entry.HoverLabel)
                     {
                         DrawHoverLabel(spriteBatch, screen, entry.Name, entry.RenderScale * targetScale);

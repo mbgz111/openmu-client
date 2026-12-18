@@ -215,6 +215,20 @@ namespace Client.Main.Objects.Player
             if (pixel == null || pixel.IsDisposed)
                 return;
 
+            if (Client.Main.Controls.UI.Gfx.GfxOverhead.Ready)
+            {
+                // Original interface: the two lines without a box, the mark before the guild line.
+                var lines = new (string Text, Color Color)[] { (guildLine, guildText), (Name, nameText) };
+                float top = Client.Main.Controls.UI.Gfx.GfxOverhead.DrawName(sb, new Vector2(screen.X, screen.Y), lines);
+                Vector2 middle = Client.Main.Controls.UI.Gfx.GfxOverhead.ToVirtual(new Vector2(screen.X, screen.Y));
+                Vector2 lineSize = Client.Main.Controls.UI.Ornate.OrnateDraw.Measure(guildLine, Client.Main.Controls.UI.Gfx.GfxOverhead.FontSize);
+                int side = Math.Max(8, (int)lineSize.Y - 2);
+                var mark = new Rectangle((int)(middle.X - lineSize.X / 2f) - side - 3, (int)top + 1, side, side);
+                using (new SpriteBatchScope(sb, SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, transform: Client.Main.Controllers.UiScaler.SpriteTransform))
+                    GuildMarkTextureCache.Draw(sb, GuildMarkTextureCache.Get(guild), mark);
+                return;
+            }
+
             var markRect = new Rectangle(box.X + 4, box.Y + 2 + (lineHeight - markSize) / 2, markSize, markSize);
             var guildPos = new Vector2(markRect.Right + 4, box.Y + 2);
             var namePos = new Vector2(MathF.Round(screen.X - nameSize.X * 0.5f), MathF.Round(box.Y + 2 + lineHeight));
@@ -257,6 +271,16 @@ namespace Client.Main.Objects.Player
                 anchor, Camera.Instance.Projection, Camera.Instance.View, Matrix.Identity);
             if (screen.Z < 0f || screen.Z > 1f)
                 return;
+
+            if (Client.Main.Controls.UI.Gfx.GfxOverhead.Ready)
+            {
+                // Original interface: the store tag of the game's own file, above the name.
+                string owner = IsMainWalker ? charState.Name : Name;
+                float raise = (IsMouseHover ? 34f : 6f) * Constants.RENDER_SCALE;
+                if (Client.Main.Controls.UI.Gfx.GfxOverhead.DrawStore(sb, new Vector2(screen.X, screen.Y - raise),
+                        Client.Main.Core.Utilities.GlobalText.Get(1104)?.Trim() is { Length: > 0 } word ? word : "[Store]", owner ?? string.Empty, title))
+                    return;
+            }
 
             font = GraphicsManager.GetScreenFont(Constants.BASE_FONT_SIZE * 0.42f * Constants.RENDER_SCALE, out float scale);
             Vector2 size = font.MeasureString(title) * scale;

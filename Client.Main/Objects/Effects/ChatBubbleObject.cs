@@ -9,6 +9,9 @@ using Client.Main.Controls.UI;
 using Client.Main.Objects.Player;
 using Client.Main.Models;
 using System.Text;
+using System.Collections.Generic;
+using Client.Main.Controls.UI.Gfx;
+using Client.Main.Controls.UI.Ornate;
 
 namespace Client.Main.Objects.Effects
 {
@@ -33,6 +36,8 @@ namespace Client.Main.Objects.Effects
         private LabelControl _nameLabel;
         private LabelControl _textLabel;
         private SpriteFont _font;
+        private OriginalBubble _original;
+        private string _originalText;
         private float _elapsed;
 
         /// <summary>
@@ -94,6 +99,13 @@ namespace Client.Main.Objects.Effects
 
             if (World?.Scene != null)
             {
+                if (UiThemeManager.CurrentId == UiThemeId.Original)
+                {
+                    _original = new OriginalBubble();
+                    World.Scene.Controls.Add(_original);
+                    await _original.Load();
+                }
+
                 World.Scene.Controls.Add(_nameLabel);
                 World.Scene.Controls.Add(_textLabel);
                 await _nameLabel.Load();
@@ -157,6 +169,22 @@ namespace Client.Main.Objects.Effects
             // Convert screen coordinates to virtual coordinates for UI system
             var virtualPos = UiScaler.ToVirtual(new Point((int)screen.X, (int)screen.Y));
 
+            if (_original != null && GfxOverhead.Ready)
+            {
+                // Original interface: the chat box of the game's own file, with the words alone.
+                if (!ReferenceEquals(_originalText, _text))
+                {
+                    _originalText = _text;
+                    _original.Lines = WrapOriginal(_text);
+                }
+
+                _original.Anchor = new Vector2(virtualPos.X, virtualPos.Y - PixelGap);
+                _original.Visible = true;
+                _nameLabel.Visible = false;
+                _textLabel.Visible = false;
+                return;
+            }
+
             Vector2 nameSize = MeasureLabelSize(_nameLabel);
             Vector2 textSize = MeasureLabelSize(_textLabel);
 
@@ -189,8 +217,63 @@ namespace Client.Main.Objects.Effects
             _textLabel.Visible = true;
         }
 
+        /// <summary>Lines of the message for the chat box of the game, newest first as the labels have them.</summary>
+        private static List<string> WrapOriginal(string text)
+        {
+            var lines = new List<string>();
+            float limit = GfxOverhead.ChatTextWidth;
+            foreach (string paragraph in (text ?? string.Empty).Split('\n'))
+            {
+                var current = new StringBuilder();
+                foreach (string word in paragraph.Split(' '))
+                {
+                    string test = current.Length == 0 ? word : current + " " + word;
+                    if (current.Length > 0 && OrnateDraw.Measure(test, GfxOverhead.FontSize).X > limit)
+                    {
+                        lines.Add(current.ToString());
+                        current.Clear();
+                        current.Append(word);
+                    }
+                    else
+                    {
+                        current.Clear();
+                        current.Append(test);
+                    }
+                }
+
+                if (current.Length > 0)
+                    lines.Add(current.ToString());
+            }
+
+            return lines;
+        }
+
+        /// <summary>Draws the chat box of the Original interface with the rest of the interface.</summary>
+        private sealed class OriginalBubble : UIControl
+        {
+            public Vector2 Anchor;
+            public List<string> Lines = new();
+
+            public OriginalBubble()
+            {
+                AutoViewSize = false;
+                Interactive = false;
+                Visible = false;
+            }
+
+            public override void Draw(GameTime gameTime)
+            {
+                if (!Visible || Status != GameControlStatus.Ready || Lines.Count == 0)
+                    return;
+                GfxOverhead.DrawChat(GraphicsManager.Instance.Sprite, Anchor, Lines);
+            }
+        }
+
         private void HideLabels()
         {
+            if (_original != null)
+                _original.Visible = false;
+
             if (_nameLabel != null)
                 _nameLabel.Visible = false;
 
@@ -200,6 +283,13 @@ namespace Client.Main.Objects.Effects
 
         private void RemoveLabels()
         {
+            if (_original != null)
+            {
+                _original.Parent?.Controls.Remove(_original);
+                _original.Dispose();
+                _original = null;
+            }
+
             if (_nameLabel != null)
             {
                 _nameLabel.Parent?.Controls.Remove(_nameLabel);
