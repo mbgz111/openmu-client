@@ -54,6 +54,8 @@ namespace Client.Main.Scenes
             _playerMenuHint.BringToFront();
         }
 
+        // With the game's interface the menu on a player is the game's own (QuickCommand); only the client's hint
+        // label about it has no place there.
         private static bool OriginalInterface =>
             Client.Main.Controls.UI.UiThemeManager.CurrentId == Client.Main.Controls.UI.UiThemeId.Original;
 
@@ -96,8 +98,7 @@ namespace Client.Main.Scenes
                 bool rightClickReleased = prevUiMouse.RightButton == ButtonState.Pressed &&
                                           uiMouse.RightButton == ButtonState.Released;
 
-                // The game itself has no such menu: with its interface the commands are those of the command window (D).
-                if (altPressed && rightClickReleased && !OriginalInterface)
+                if (altPressed && rightClickReleased)
                 {
                     ShowPlayerContextMenu(hoveredPlayer, uiMouse.Position);
                     _scene.SetMouseInputConsumed();
