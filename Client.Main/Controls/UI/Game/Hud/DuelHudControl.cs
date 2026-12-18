@@ -114,6 +114,12 @@ namespace Client.Main.Controls.UI.Game.Hud
             if (!Visible) return;
             if (Status != GameControlStatus.Ready) return;
 
+            if (OriginalScoreBoard.Ready)
+            {
+                DrawOriginal();
+                return;
+            }
+
             EnsureStaticSurface();
 
             var gm = GraphicsManager.Instance;
@@ -141,6 +147,26 @@ namespace Client.Main.Controls.UI.Game.Hud
             {
                 scope?.Dispose();
             }
+        }
+
+        /// <summary>Original interface: the box of the game with the names, the score and the life bars.</summary>
+        private void DrawOriginal()
+        {
+            if (GraphicsManager.Instance?.Sprite is not { } spriteBatch) return;
+
+            string p1 = _characterState.GetDuelPlayerName(CharacterState.DuelPlayerType.Hero);
+            string p2 = _characterState.GetDuelPlayerName(CharacterState.DuelPlayerType.Enemy);
+            string title = Client.Main.Core.Utilities.GlobalText.Get(949) is { Length: > 0 } text ? text : "Duel";
+            using var scope = Client.Main.Controls.UI.Game.Inventory.PlayerShopUi.BeginUiBatch();
+            OriginalScoreBoard.Draw(spriteBatch, new Point(DisplayRectangle.Center.X, DisplayRectangle.Y),
+                title,
+                string.IsNullOrWhiteSpace(p1) ? "Player" : p1,
+                string.IsNullOrWhiteSpace(p2) ? "Opponent" : p2,
+                _characterState.GetDuelScore(CharacterState.DuelPlayerType.Hero),
+                _characterState.GetDuelScore(CharacterState.DuelPlayerType.Enemy),
+                MathHelper.Clamp(_characterState.GetDuelHpRate(CharacterState.DuelPlayerType.Hero), 0, 1),
+                MathHelper.Clamp(_characterState.GetDuelHpRate(CharacterState.DuelPlayerType.Enemy), 0, 1),
+                Alpha);
         }
 
         private void EnsureStaticSurface()

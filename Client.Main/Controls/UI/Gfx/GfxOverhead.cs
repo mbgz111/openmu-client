@@ -33,7 +33,7 @@ namespace Client.Main.Controls.UI.Gfx
         private static bool? _available;
         private static GfxMovie? _movie;
         private static Task<GfxMovie?>? _load;
-        private static GfxNode? _monster, _monsterFill, _chat, _chatBox, _store, _storeBox;
+        private static GfxNode? _monster, _monsterFill, _chat, _chatBox, _store, _storeBox, _life, _lifeFill;
         private static readonly List<GfxNode> _pieces = new();
 
         /// <summary>True when the Original interface is active and the file is ready to draw.</summary>
@@ -82,9 +82,15 @@ namespace Client.Main.Controls.UI.Gfx
                         node.Visible = false;
                 _storeBox = _store.Find("_bg");
 
+                // The life bar of a player, for the score boards (duel).
+                _life = _movie.Attach(holder, "mcPlayerHP", "life", 0f, 0f);
+                _lifeFill = _life?.Find("mcValue");
+
                 _pieces.Add(_monster);
                 _pieces.Add(_chat);
                 _pieces.Add(_store);
+                if (_life != null)
+                    _pieces.Add(_life);
                 return true;
             }
         }
@@ -161,6 +167,27 @@ namespace Client.Main.Controls.UI.Gfx
             using SpriteBatchScope scope = TextScope(spriteBatch);
             Vector2 size = OrnateDraw.Measure(name, FontSize);
             Outlined(spriteBatch, name, new Vector2(at.X - size.X / 2f, nameBottom - MathF.Ceiling(size.Y)), Color.White);
+        }
+
+        /// <summary>Size of the life bar of <see cref="DrawLifeBar"/> in virtual units.</summary>
+        public static Vector2 LifeBarSize => new(BarWidth * Scale, BarHeight * Scale);
+
+        /// <summary>
+        /// The life bar of a player of the file, its corner on <paramref name="corner"/> (virtual units). False when
+        /// the file has no such bar.
+        /// </summary>
+        public static bool DrawLifeBar(SpriteBatch spriteBatch, Vector2 corner, float fraction, float alpha = 1f)
+        {
+            if (!Ready || _life == null)
+                return false;
+
+            corner = UiScaler.SnapToPixel(corner);
+            Show(_life);
+            _lifeFill?.SetScale(BarFill * Math.Clamp(fraction, 0f, 1f), 1f);
+            if (_lifeFill != null)
+                _lifeFill.Visible = fraction > 0.001f;
+            _movie!.Draw(spriteBatch, new GfxMatrix(Scale, 0f, 0f, Scale, corner.X, corner.Y), alpha);
+            return true;
         }
 
         /// <summary>

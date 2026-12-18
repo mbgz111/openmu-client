@@ -107,7 +107,7 @@ namespace Client.Main.Controls.UI.Game.CastleSiege
             {
                 int count = Math.Min(_lines.Count, MaxLines);
                 var rect = new Rectangle(DisplayRectangle.X, DisplayRectangle.Y, Width, 12 + LineHeight * count);
-                PlayerShopUi.DrawPanel(sb, rect, ModernHudTheme.BgDarkest * 0.85f, Alpha);
+                PlayerShopUi.DrawHudPanel(sb, rect, ModernHudTheme.BgDarkest * 0.85f, Alpha);
                 for (int i = 0; i < count; i++)
                 {
                     var (text, color) = _lines[i];

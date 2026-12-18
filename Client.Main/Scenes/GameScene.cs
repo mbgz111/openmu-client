@@ -424,6 +424,7 @@ namespace Client.Main.Scenes
             Controls.Add(_partyPanel);
             Controls.Add(new OriginalPartyFrame());
             Controls.Add(new Client.Main.Controls.UI.Game.Hud.OriginalPetFrame());
+            Controls.Add(new Client.Main.Controls.UI.Game.Hud.OriginalIllusionTempleInfo());
 
             _fpsLabel = new LabelControl
             {

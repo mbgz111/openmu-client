@@ -68,6 +68,16 @@ namespace Client.Main.Controls.UI.Game.Hud
             try
             {
                 var rect = DisplayRectangle;
+                if (OriginalScoreBoard.Ready)
+                {
+                    // Original interface: the box of the game with the names and the score.
+                    string heading = view.Title == "GUILD WAR" ? "Guild War" : "Battle Soccer";
+                    OriginalScoreBoard.Draw(sb, new Point(rect.Center.X, rect.Y),
+                        view.Timer.Length > 0 ? $"{heading}  {view.Timer}" : heading,
+                        view.Left, view.Right, view.LeftScore, view.RightScore, alpha: Alpha);
+                    return;
+                }
+
                 sb.Draw(pixel, rect, ModernHudTheme.BorderOuter * Alpha);
                 var inner = new Rectangle(rect.X + 2, rect.Y + 2, rect.Width - 4, rect.Height - 4);
                 UiDrawHelper.DrawVerticalGradient(sb, inner, ModernHudTheme.BgDark * Alpha, ModernHudTheme.BgDarkest * Alpha);

@@ -212,6 +212,18 @@ namespace Client.Main.Controls.UI.Game.Inventory
             UiDrawHelper.DrawBorder(sb, new Rectangle(rect.X - 1, rect.Y - 1, rect.Width + 2, rect.Height + 2), OrnateItemUi.Rim * (0.8f * alpha));
         }
 
+        /// <summary>
+        /// Panel of a note on the screen outside any window (event state, siege): the text box of the game in the
+        /// Original interface, <see cref="DrawPanel"/> otherwise.
+        /// </summary>
+        public static void DrawHudPanel(SpriteBatch sb, Rectangle rect, Color background, float alpha)
+        {
+            if (UiThemeManager.CurrentId == UiThemeId.Original && Client.Main.Controls.UI.Gfx.GfxTooltip.Ready)
+                Client.Main.Controls.UI.Gfx.GfxTooltip.DrawFrame(sb, rect, 1f);
+            else
+                DrawPanel(sb, rect, background, alpha);
+        }
+
         /// <summary>Ornate button: the crimson plate for positive actions (open, confirm), the bronze one for the rest.</summary>
         public static void DrawButton(SpriteBatch sb, Rectangle rect, string text, bool hovered, bool enabled, Color accent, float alpha, float textSize = 13f)
         {

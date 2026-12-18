@@ -149,7 +149,7 @@ namespace Client.Main.Controls.UI.Game
             var scope = PlayerShopUi.BeginUiBatch();
             try
             {
-                PlayerShopUi.DrawPanel(sb, panel, ModernHudTheme.BgDark, 0.85f);
+                PlayerShopUi.DrawHudPanel(sb, panel, ModernHudTheme.BgDark, 0.85f);
                 for (int i = 0; i < _lines.Count; i++)
                     PlayerShopUi.DrawTextCentered(sb, _lines[i].Text, new Rectangle(panel.X, panel.Y + 8 + i * LineHeight, panel.Width, LineHeight), _lines[i].Color, FontSize);
             }
