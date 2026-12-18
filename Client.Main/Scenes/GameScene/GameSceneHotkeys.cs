@@ -246,6 +246,14 @@ namespace Client.Main.Scenes
 
         private void OpenOptions(HotkeyContext context)
         {
+            // Original interface: O is the game's own option window, Shift+O the settings of this client.
+            bool shift = context.Keyboard.IsKeyDown(Keys.LeftShift) || context.Keyboard.IsKeyDown(Keys.RightShift);
+            if (!shift && OriginalOptionsWindow.Usable)
+            {
+                OriginalOptionsWindow.Toggle(_scene);
+                return;
+            }
+
             if (_pauseMenu != null && !_pauseMenu.Visible)
                 _pauseMenu.OpenOnSettings();
         }

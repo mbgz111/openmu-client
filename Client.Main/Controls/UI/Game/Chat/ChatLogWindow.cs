@@ -157,7 +157,7 @@ namespace Client.Main.Controls.UI
             if (string.IsNullOrEmpty(text) && string.IsNullOrEmpty(senderId)) return;
             if (!_messages.ContainsKey(type)) return; // Ignore unknown types
 
-            if (type == MessageType.Whisper)
+            if (type == MessageType.Whisper && Client.Main.Controls.UI.Game.OriginalOptionsWindow.WhisperSound)
             {
                 SoundController.Instance.PlayBuffer("Sound/iWhisper.wav");
             }
