@@ -151,28 +151,47 @@ namespace Client.Main.Controls.UI
             float top = DisplayRectangle.Y + (OriginalTitleHeight + OriginalBodyPadding) * scale;
 
             using SpriteBatchScope? scope = PlayerShopUi.BeginUiBatch();
-            for (int i = first; i <= last; i++, row++)
+            Texture2D pixel = GraphicsManager.Instance.Pixel;
+            float rowHeight = OriginalLineHeight * scale;
+            // As the game writes them: a strip as wide as the line behind it, in the colour of the kind of message.
+            // The strips go first, so that one does not cover the tails of the letters of the line above.
+            for (int pass = 0; pass < 2; pass++)
             {
-                ChatMessage message = messages[i];
-                var position = new Vector2(x, top + row * OriginalLineHeight * scale);
-                PlayerShopUi.DrawText(spriteBatch, message.DisplayText, position, OriginalMessageColor(message.Type), OriginalTextSize, Alpha);
+                for (int i = first; i <= last; i++)
+                {
+                    ChatMessage message = messages[i];
+                    string text = OriginalLineText(message);
+                    if (string.IsNullOrEmpty(text))
+                        continue;
+
+                    var position = new Vector2(x, top + (row + i - first) * rowHeight);
+                    if (pass == 0)
+                    {
+                        Color strip = GetMessageBackgroundColor(message.Type, _showFrame);
+                        if (strip.A == 0)
+                            continue;
+                        float width = PlayerShopUi.Measure(text, OriginalTextSize).X + 6f * scale;
+                        var area = new Rectangle((int)(x - 3f * scale), (int)position.Y, (int)MathF.Ceiling(width), (int)MathF.Ceiling(rowHeight));
+                        spriteBatch.Draw(pixel, area, strip * Alpha);
+                        continue;
+                    }
+
+                    Color color = GetMessageColor(message.Type);
+                    bool darkText = color.R + color.G + color.B < 60;
+                    PlayerShopUi.DrawText(spriteBatch, text, position, color, OriginalTextSize, Alpha, shadow: !darkText);
+                }
             }
         }
 
-        /// <summary>The colours the game gives the kinds of message; the lines carry no coloured strip here.</summary>
-        private static Color OriginalMessageColor(MessageType type) => type switch
+        /// <summary>Messages of the game itself carry no sender; a player's line reads "name: text".</summary>
+        private static string OriginalLineText(ChatMessage message)
         {
-            MessageType.Whisper => new Color(255, 200, 50),
-            MessageType.System => new Color(100, 150, 255),
-            MessageType.Error => new Color(255, 30, 0),
-            MessageType.Party => new Color(0, 200, 255),
-            MessageType.Guild => new Color(0, 255, 150),
-            MessageType.Union => new Color(200, 200, 0),
-            MessageType.Gens => new Color(150, 200, 100),
-            MessageType.GM => new Color(250, 200, 50),
-            MessageType.Info => Color.Goldenrod,
-            _ => new Color(230, 230, 230),
-        };
+            if (string.IsNullOrEmpty(message.SenderID))
+                return message.Text;
+            bool fromGame = message.Type is MessageType.System or MessageType.Error or MessageType.Info
+                && string.Equals(message.SenderID, "System", StringComparison.OrdinalIgnoreCase);
+            return fromGame ? message.Text : message.SenderID + ": " + message.Text;
+        }
 
         private sealed class OriginalView : GfxWindowControl
         {
