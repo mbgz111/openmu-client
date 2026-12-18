@@ -128,6 +128,9 @@ namespace Client.Main.Controls.UI.Gfx
                     break;
             }
 
+            // A sprite with a scaling grid keeps the corners and edges of its art when it is stretched.
+            bool sliced = TryGetNineSlice(node, world, out NineSlice slice, out GfxMatrix unscaled);
+
             // A mask covers the siblings above it up to its clip depth.
             RectangleF? mask = null;
             int maskUntil = -1;
@@ -159,10 +162,156 @@ namespace Client.Main.Controls.UI.Gfx
                 if (childClip is { Width: <= 0f } or { Height: <= 0f })
                     continue;
 
+                if (sliced && child.Character is GfxShape slicedShape && child.Matrix.IsAxisAligned)
+                {
+                    DrawSlicedShape(slicedShape, child.Matrix, unscaled, slice, childAlpha, child.Tint, childClip);
+                    continue;
+                }
+
                 DrawNode(child, GfxMatrix.Multiply(world, child.Matrix), childAlpha, childClip);
             }
 
             node.Painter?.Invoke(this, node, world, alpha);
+        }
+
+        /// <summary>
+        /// The scaling grid of a stretched sprite: positions left of / above the grid keep their distance to the
+        /// near edge of the art, positions right of / below it their distance to the far edge, the middle takes the rest.
+        /// </summary>
+        private readonly struct NineSlice
+        {
+            private readonly GfxRect _bounds, _grid;
+            private readonly float _scaleX, _scaleY;
+
+            public NineSlice(in GfxRect bounds, in GfxRect grid, float scaleX, float scaleY)
+            {
+                _bounds = bounds;
+                _grid = grid;
+                _scaleX = scaleX;
+                _scaleY = scaleY;
+            }
+
+            public float GridLeft => _grid.Left;
+            public float GridRight => _grid.Right;
+            public float GridTop => _grid.Top;
+            public float GridBottom => _grid.Bottom;
+
+            public float MapX(float x) => Map(x, _bounds.Left, _bounds.Right, _grid.Left, _grid.Right, _scaleX);
+            public float MapY(float y) => Map(y, _bounds.Top, _bounds.Bottom, _grid.Top, _grid.Bottom, _scaleY);
+
+            private static float Map(float value, float low, float high, float gridLow, float gridHigh, float scale)
+            {
+                float start = low * scale, end = high * scale;
+                float innerStart = start + (gridLow - low), innerEnd = end - (high - gridHigh);
+                if (innerEnd <= innerStart || gridHigh <= gridLow)
+                    return value * scale; // too small for its borders: plain stretch
+                if (value <= gridLow)
+                    return start + (value - low);
+                if (value >= gridHigh)
+                    return end - (high - value);
+                return innerStart + (value - gridLow) * (innerEnd - innerStart) / (gridHigh - gridLow);
+            }
+        }
+
+        private bool TryGetNineSlice(GfxNode node, in GfxMatrix world, out NineSlice slice, out GfxMatrix unscaled)
+        {
+            slice = default;
+            unscaled = default;
+            if (node.Character is not GfxSprite sprite || !_movie.File.ScalingGrids.TryGetValue(sprite.Id, out GfxRect grid))
+                return false;
+
+            GfxMatrix own = node.Matrix;
+            if (!own.IsAxisAligned || !world.IsAxisAligned || own.A <= 0.01f || own.D <= 0.01f)
+                return false;
+            if (MathF.Abs(own.A - 1f) < 0.002f && MathF.Abs(own.D - 1f) < 0.002f)
+                return false;
+
+            // The art the grid refers to: the shapes placed directly in the sprite.
+            float left = float.MaxValue, top = float.MaxValue, right = float.MinValue, bottom = float.MinValue;
+            foreach (GfxNode child in node.Children)
+            {
+                if (child.Character is not GfxShape shape || !child.Matrix.IsAxisAligned)
+                    continue;
+                (float x0, float y0) = child.Matrix.Apply(shape.Bounds.Left, shape.Bounds.Top);
+                (float x1, float y1) = child.Matrix.Apply(shape.Bounds.Right, shape.Bounds.Bottom);
+                left = MathF.Min(left, MathF.Min(x0, x1));
+                right = MathF.Max(right, MathF.Max(x0, x1));
+                top = MathF.Min(top, MathF.Min(y0, y1));
+                bottom = MathF.Max(bottom, MathF.Max(y0, y1));
+            }
+
+            if (right <= left || bottom <= top)
+                return false;
+
+            slice = new NineSlice(new GfxRect(left, top, right, bottom), grid, own.A, own.D);
+            unscaled = new GfxMatrix(world.A / own.A, 0f, 0f, world.D / own.D, world.Tx, world.Ty);
+            return true;
+        }
+
+        /// <summary>Draws a shape of a sprite with a scaling grid: every fill is cut along the grid and each piece placed by it.</summary>
+        private void DrawSlicedShape(GfxShape shape, in GfxMatrix place, in GfxMatrix unscaled, in NineSlice slice, float alpha, Color tint, RectangleF? clip)
+        {
+            if (MathF.Abs(place.A) < 1e-6f || MathF.Abs(place.D) < 1e-6f)
+                return;
+
+            // The grid in the coordinates of the shape.
+            float gx0 = (slice.GridLeft - place.Tx) / place.A, gx1 = (slice.GridRight - place.Tx) / place.A;
+            float gy0 = (slice.GridTop - place.Ty) / place.D, gy1 = (slice.GridBottom - place.Ty) / place.D;
+            if (gx0 > gx1)
+                (gx0, gx1) = (gx1, gx0);
+            if (gy0 > gy1)
+                (gy0, gy1) = (gy1, gy0);
+
+            Span<float> xs = stackalloc float[4];
+            Span<float> ys = stackalloc float[4];
+            foreach (GfxFill fill in shape.Fills)
+            {
+                if (fill.Kind != GfxFillKind.Bitmap && (fill.A == 0 || _movie.HideSolidFills))
+                    continue;
+
+                GfxRect box = fill.Box;
+                xs[0] = box.Left; xs[1] = Math.Clamp(gx0, box.Left, box.Right); xs[2] = Math.Clamp(gx1, box.Left, box.Right); xs[3] = box.Right;
+                ys[0] = box.Top; ys[1] = Math.Clamp(gy0, box.Top, box.Bottom); ys[2] = Math.Clamp(gy1, box.Top, box.Bottom); ys[3] = box.Bottom;
+
+                for (int row = 0; row < 3; row++)
+                {
+                    float ya = ys[row], yb = ys[row + 1];
+                    if (yb - ya <= 0.001f)
+                        continue;
+                    float destY0 = slice.MapY(place.D * ya + place.Ty), destY1 = slice.MapY(place.D * yb + place.Ty);
+                    float ky = (destY1 - destY0) / (yb - ya);
+
+                    for (int column = 0; column < 3; column++)
+                    {
+                        float xa = xs[column], xb = xs[column + 1];
+                        if (xb - xa <= 0.001f)
+                            continue;
+                        float destX0 = slice.MapX(place.A * xa + place.Tx), destX1 = slice.MapX(place.A * xb + place.Tx);
+                        float kx = (destX1 - destX0) / (xb - xa);
+
+                        GfxMatrix world = GfxMatrix.Multiply(unscaled, new GfxMatrix(kx, 0f, 0f, ky, destX0 - xa * kx, destY0 - ya * ky));
+                        var piece = new GfxRect(xa, ya, xb, yb);
+                        if (fill.Kind == GfxFillKind.Bitmap)
+                        {
+                            DrawBitmapFill(fill, piece, world, alpha, tint, clip);
+                        }
+                        else
+                        {
+                            (float x0, float y0) = world.Apply(xa, ya);
+                            (float x1, float y1) = world.Apply(xb, yb);
+                            RectangleF dest = RectangleF.FromCorners(x0, y0, x1, y1);
+                            if (clip.HasValue)
+                                dest = dest.Intersect(clip.Value);
+                            if (dest.Width <= 0f || dest.Height <= 0f)
+                                continue;
+                            UseStraightAlpha();
+                            SpriteBatch.Draw(GraphicsManager.Instance.Pixel, new Vector2(dest.X, dest.Y), null,
+                                new Color(fill.R, fill.G, fill.B, (byte)(fill.A * alpha)), 0f, Vector2.Zero,
+                                new Vector2(dest.Width, dest.Height), SpriteEffects.None, 0f);
+                        }
+                    }
+                }
+            }
         }
 
         private void DrawShape(GfxShape shape, in GfxMatrix world, float alpha, Color tint, RectangleF? clip)
@@ -194,7 +343,11 @@ namespace Client.Main.Controls.UI.Gfx
             }
         }
 
-        private void DrawBitmapFill(GfxFill fill, in GfxMatrix world, float alpha, Color tint, RectangleF? clip)
+        private void DrawBitmapFill(GfxFill fill, in GfxMatrix world, float alpha, Color tint, RectangleF? clip) =>
+            DrawBitmapFill(fill, fill.Box, world, alpha, tint, clip);
+
+        /// <summary>Draws the part <paramref name="box"/> of a bitmap fill (shape coordinates).</summary>
+        private void DrawBitmapFill(GfxFill fill, in GfxRect box, in GfxMatrix world, float alpha, Color tint, RectangleF? clip)
         {
             if (!_movie.TryGetBitmap(fill.BitmapId, out Texture2D? texture, out RectangleF source, out Vector2 size) || texture == null)
                 return;
@@ -207,8 +360,8 @@ namespace Client.Main.Controls.UI.Gfx
             }
 
             // The box of the shape in bitmap pixels.
-            float u0 = (fill.Box.Left - fm.Tx) / fm.A, u1 = (fill.Box.Right - fm.Tx) / fm.A;
-            float v0 = (fill.Box.Top - fm.Ty) / fm.D, v1 = (fill.Box.Bottom - fm.Ty) / fm.D;
+            float u0 = (box.Left - fm.Tx) / fm.A, u1 = (box.Right - fm.Tx) / fm.A;
+            float v0 = (box.Top - fm.Ty) / fm.D, v1 = (box.Bottom - fm.Ty) / fm.D;
             if (u0 > u1)
                 (u0, u1) = (u1, u0);
             if (v0 > v1)
