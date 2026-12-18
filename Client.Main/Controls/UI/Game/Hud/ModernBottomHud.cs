@@ -1233,6 +1233,12 @@ namespace Client.Main.Controls.UI.Game.Hud
             if (_potionCandidates.Count == 0)
                 return;
 
+            if (IsOriginalRenderer && Gfx.GfxTooltip.Ready)
+            {
+                DrawOriginalPotionPicker(sb, pixel);
+                return;
+            }
+
             // Background
             sb.Draw(pixel, _potionPickerRect, ModernHudTheme.BorderOuter);
             var inner = new Rectangle(_potionPickerRect.X + 1, _potionPickerRect.Y + 1,

@@ -493,6 +493,36 @@ namespace Client.Main.Controls.UI.Game.Hud
             context.DrawTexture(texture, world, new GfxRect(0f, 0f, 20f, 20f), null, Color.White * alpha, straightAlpha: false);
         }
 
+        /// <summary>
+        /// The list of items that can go on an item key, in the game's own tooltip box: the bar file has no part
+        /// for it (the game binds an item with the key pressed over it in the inventory).
+        /// </summary>
+        private void DrawOriginalPotionPicker(SpriteBatch sb, Texture2D pixel)
+        {
+            const float textSize = 12f * OriginalScale * 0.86f;
+            GfxTooltip.DrawFrame(sb, _potionPickerRect);
+            for (int i = 0; i < _potionCandidates.Count; i++)
+            {
+                PotionCandidate candidate = _potionCandidates[i];
+                Rectangle row = _potionPickerItemRects[i];
+                bool hovered = i == _hoveredPotionCandidate;
+                if (hovered)
+                    sb.Draw(pixel, row, new Color(255, 204, 102) * 0.18f);
+
+                int iconSize = Math.Min(row.Height - 4, 22);
+                var icon = new Rectangle(row.X + 2, row.Y + (row.Height - iconSize) / 2, iconSize, iconSize);
+                if (ResolveItemIcon(ItemDatabase.GetItemDefinition(candidate.Group, (short)candidate.Id)) is { } texture)
+                    sb.Draw(texture, icon, Color.White);
+
+                float y = row.Y + (row.Height - PlayerShopUi.Measure("A", textSize).Y) / 2f;
+                string count = "x" + candidate.Count;
+                float countWidth = PlayerShopUi.Measure(count, textSize).X;
+                string name = PlayerShopUi.Ellipsize(candidate.Name, textSize, row.Right - icon.Right - 14 - countWidth);
+                PlayerShopUi.DrawText(sb, name, new Vector2(icon.Right + 5, y), hovered ? new Color(255, 204, 102) : new Color(230, 230, 230), textSize);
+                PlayerShopUi.DrawText(sb, count, new Vector2(row.Right - countWidth - 2, y), new Color(171, 171, 171), textSize);
+            }
+        }
+
         private void PaintSkillIcon(GfxDrawContext context, in GfxMatrix world, float alpha, SkillEntryState? skill)
         {
             if (skill == null)
