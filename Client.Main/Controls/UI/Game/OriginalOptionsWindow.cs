@@ -65,6 +65,14 @@ namespace Client.Main.Controls.UI.Game
             }
 
             AddButton("btnClose", Text(388, "Close"), () => Visible = false);
+            // Not in the game: the page with the display and graphics settings of this client.
+            AddButton("btnGraphics", "Graphics", OpenGraphics);
+        }
+
+        private void OpenGraphics()
+        {
+            Visible = false;
+            OriginalGraphicsWindow.Toggle(Scene as BaseScene);
         }
 
         /// <summary>True when the Original interface is active and the game data has the window.</summary>
@@ -175,6 +183,13 @@ namespace Client.Main.Controls.UI.Game
         {
             // The label is cut for a shorter word; a wider owner keeps the size of the letters.
             Resolve("tfEffectLimitlabel")?.SetScale(2.3f, 1f);
+
+            // A second button of the file beside Close.
+            if (Window != null && Movie != null)
+            {
+                Resolve("btnClose")?.MoveTo(164f, 368f);
+                Movie.Attach(Window, "MuButton_S01", "btnGraphics", 78f, 368f);
+            }
         }
 
         protected override void OnBeforeDraw()
