@@ -20,10 +20,17 @@ namespace Client.Main.Controls.UI.Game.Inventory
         private const int Pad = 14;
         private const int HeaderHeight = 48;
         private const int WindowWidth = PlayerShopUi.GridWidth + Pad * 2;
-        private static readonly Rectangle GridLocal = new(Pad, HeaderHeight + 10, PlayerShopUi.GridWidth, PlayerShopUi.GridHeight);
-        private static readonly int InfoY = GridLocal.Bottom + 10;
+        private static readonly Rectangle ModernGrid = new(Pad, HeaderHeight + 10, PlayerShopUi.GridWidth, PlayerShopUi.GridHeight);
+        private static readonly int InfoY = ModernGrid.Bottom + 10;
         private static readonly int WindowHeight = InfoY + 50;
-        private static readonly Rectangle CloseLocal = new(WindowWidth - 40, 10, 28, 28);
+        private static readonly Rectangle ModernClose = new(WindowWidth - 40, 10, 28, 28);
+
+        // With the Original interface the window is the game's own store frame (OriginalStoreFrame).
+        private static Rectangle GridLocal => PlayerShopUi.IsOriginal ? OriginalStoreFrame.Grid : ModernGrid;
+        private static Rectangle CloseLocal => PlayerShopUi.IsOriginal ? OriginalStoreFrame.Close : ModernClose;
+        private static Rectangle HeaderLocal => PlayerShopUi.IsOriginal ? OriginalStoreFrame.Header : new Rectangle(0, 0, WindowWidth, HeaderHeight);
+        private static Point WindowSize => PlayerShopUi.IsOriginal ? OriginalStoreFrame.Size : new Point(WindowWidth, WindowHeight);
+        private readonly OriginalStoreFrame _originalFrame = new();
 
         private string _storeName = string.Empty;
         private ushort _ownerId;
@@ -53,7 +60,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
         {
             AutoViewSize = false;
             Interactive = true;
-            ControlSize = new Point(WindowWidth, WindowHeight);
+            ControlSize = WindowSize;
             ViewSize = ControlSize;
             Align = ControlAlign.HorizontalCenter | ControlAlign.VerticalCenter;
             Visible = false;
@@ -110,6 +117,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
         public void OpenShop(ushort ownerId, string ownerName, string storeName, IReadOnlyList<(byte Slot, byte[] ItemData, uint Price)> items)
         {
             bool refresh = Visible && _ownerId == ownerId;
+            ControlSize = ViewSize = WindowSize;
             _ownerId = ownerId;
             _ownerName = ownerName;
             _storeName = storeName;
@@ -165,6 +173,13 @@ namespace Client.Main.Controls.UI.Game.Inventory
 
         private void SetStatus(string text, Color color)
         {
+            // The game's own window has no line for it: it goes to the chat.
+            if (PlayerShopUi.IsOriginal)
+            {
+                (MuGame.Instance?.ActiveScene as Client.Main.Scenes.GameScene)?.ChatLog?.AddMessage("System", text, Client.Main.Models.MessageType.System);
+                return;
+            }
+
             _status = text;
             _statusColor = color;
             _statusUntil = (_gameTime?.TotalGameTime.TotalSeconds ?? 0) + 4;
@@ -224,7 +239,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 return;
             }
 
-            if (Translate(new Rectangle(0, 0, WindowWidth, HeaderHeight)).Contains(hit))
+            if (Translate(HeaderLocal).Contains(hit))
             {
                 _isDragging = true;
                 _dragOffset = new Point(position.X - X, position.Y - Y);
@@ -277,11 +292,20 @@ namespace Client.Main.Controls.UI.Game.Inventory
             var scope = PlayerShopUi.BeginUiBatch();
             try
             {
+                bool original = PlayerShopUi.IsOriginal;
                 var rect = DisplayRectangle;
-                PlayerShopUi.DrawWindow(sb, rect, Alpha);
                 string title = string.IsNullOrWhiteSpace(_storeName) ? "Personal Shop" : _storeName;
-                PlayerShopUi.DrawHeader(sb, Translate(new Rectangle(0, 0, WindowWidth, HeaderHeight)), title, $"Seller: {_ownerName}", Alpha);
-                PlayerShopUi.DrawCloseButton(sb, Translate(CloseLocal), _closeHovered, Alpha);
+                if (original)
+                {
+                    // The seller in the title bar, the name of the store in the name row, no buttons of the owner.
+                    _originalFrame.Draw(sb, rect.Location, Alpha, _ownerName, title, _closeHovered, null, null);
+                }
+                else
+                {
+                    PlayerShopUi.DrawWindow(sb, rect, Alpha);
+                    PlayerShopUi.DrawHeader(sb, Translate(new Rectangle(0, 0, WindowWidth, HeaderHeight)), title, $"Seller: {_ownerName}", Alpha);
+                    PlayerShopUi.DrawCloseButton(sb, Translate(CloseLocal), _closeHovered, Alpha);
+                }
 
                 var grid = Grid;
                 PlayerShopUi.DrawGrid(sb, grid, Alpha);
@@ -304,7 +328,8 @@ namespace Client.Main.Controls.UI.Game.Inventory
                     PlayerShopUi.DrawTextCentered(sb, "Purchasing...", grid, ModernHudTheme.TextGold, 14f, Alpha);
                 }
 
-                DrawInfo(sb);
+                if (!original)
+                    DrawInfo(sb);
             }
             finally
             {

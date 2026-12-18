@@ -42,10 +42,17 @@ namespace Client.Main.Controls.UI.Game.Inventory
         /// Converts a cursor position to the top-left cell of an item centered under the cursor,
         /// matching how <see cref="PickedItemRenderer"/> draws a dragged item.
         /// </summary>
+        /// <summary>True when the shop windows are the game's own (Original interface and the file is in the game data).</summary>
+        public static bool IsOriginal => OriginalStoreFrame.Usable;
+
+        /// <summary>Side of a cell of a grid on screen: the game's own window has smaller cells.</summary>
+        public static int CellOf(Rectangle grid) => grid.Width / Columns;
+
         public static Point CellUnderCursor(Rectangle grid, Point mouse, int width, int height)
         {
-            float x = (mouse.X - grid.X) / (float)Cell - (width - 1) / 2f;
-            float y = (mouse.Y - grid.Y) / (float)Cell - (height - 1) / 2f;
+            float cellSize = CellOf(grid);
+            float x = (mouse.X - grid.X) / cellSize - (width - 1) / 2f;
+            float y = (mouse.Y - grid.Y) / cellSize - (height - 1) / 2f;
             return new Point((int)MathF.Floor(x), (int)MathF.Floor(y));
         }
 
@@ -54,7 +61,10 @@ namespace Client.Main.Controls.UI.Game.Inventory
                cell.X + width <= Columns && cell.Y + height <= Rows;
 
         public static Rectangle CellRect(Rectangle grid, Point cell, int width, int height)
-            => new(grid.X + cell.X * Cell, grid.Y + cell.Y * Cell, width * Cell, height * Cell);
+        {
+            int size = CellOf(grid);
+            return new Rectangle(grid.X + cell.X * size, grid.Y + cell.Y * size, width * size, height * size);
+        }
 
         // ─────────────────────────────── Formatting ───────────────────────────────
 
@@ -217,7 +227,11 @@ namespace Client.Main.Controls.UI.Game.Inventory
             => OrnateItemUi.StatusGem(sb, rect, color == ModernHudTheme.Success, text, alpha);
 
         public static void DrawGrid(SpriteBatch sb, Rectangle grid, float alpha)
-            => OrnateItemUi.Grid(sb, grid, Columns, Rows, Cell, alpha);
+        {
+            // The game's own window has the cells in its frame.
+            if (!IsOriginal)
+                OrnateItemUi.Grid(sb, grid, Columns, Rows, Cell, alpha);
+        }
 
         public static void DrawFootprint(SpriteBatch sb, Rectangle grid, Point cell, int width, int height, bool valid, float alpha)
         {
@@ -250,20 +264,26 @@ namespace Client.Main.Controls.UI.Game.Inventory
             var pixel = GraphicsManager.Instance.Pixel;
             if (pixel == null) return;
 
-            OrnateItemUi.ItemBacking(sb, rect, hovered ? OrnateStyle.Gold : RarityColor(item), alpha);
+            // The game's own window shows the item on the bare cells, lit while the pointer is on it.
+            bool original = IsOriginal;
+            if (!original)
+                OrnateItemUi.ItemBacking(sb, rect, hovered ? OrnateStyle.Gold : RarityColor(item), alpha);
+            else if (hovered)
+                sb.Draw(pixel, rect, ItemGridRenderHelper.OriginalSlotHover * alpha);
 
             var texture = textures.Resolve(item, rect.Width, rect.Height, hovered, gameTime);
-            Color tint = Color.White * (dimmed ? 0.45f : 1f) * alpha;
+            // On the bare cells a dimmed dark item disappears: the item box already says when Zen is short.
+            Color tint = Color.White * (dimmed && !original ? 0.45f : 1f) * alpha;
             if (texture != null)
                 sb.Draw(texture, rect, tint);
-            else
+            else if (!original)
                 ItemGridRenderHelper.DrawItemPlaceholder(sb, pixel, GraphicsManager.Instance.Font, rect, item,
                     ModernHudTheme.BgLight * alpha, ModernHudTheme.TextGray * 0.8f * alpha);
 
             if (item.Definition.BaseDurability == 0 && item.Definition.MagicDurability == 0 && item.Durability > 1)
                 ItemGridRenderHelper.DrawItemStackCount(sb, GraphicsManager.Instance.Font, rect, item.Durability, ModernHudTheme.TextGold, alpha);
 
-            if (item.Details.Level > 0)
+            if (item.Details.Level > 0 && !original)
                 ItemGridRenderHelper.DrawItemLevelBadge(sb, pixel, GraphicsManager.Instance.Font, rect, item.Details.Level,
                     level => level >= 9 ? ModernHudTheme.Danger : level >= 7 ? ModernHudTheme.Accent :
                              level >= 4 ? ModernHudTheme.AccentDim : ModernHudTheme.TextGray,
@@ -275,6 +295,14 @@ namespace Client.Main.Controls.UI.Game.Inventory
         {
             var pixel = GraphicsManager.Instance.Pixel;
             if (pixel == null) return;
+
+            if (IsOriginal)
+            {
+                // The game's own window tells the price in the item box; an item without one keeps its red rim.
+                if (!price.HasValue)
+                    UiDrawHelper.DrawBorder(sb, itemRect, ModernHudTheme.Danger * 0.8f * alpha);
+                return;
+            }
 
             string text = price.HasValue ? FormatZenShort(price.Value) : "NO PRICE";
             Color color = overrideColor ?? (price.HasValue ? GetPriceColor(price.Value) : ModernHudTheme.Danger);

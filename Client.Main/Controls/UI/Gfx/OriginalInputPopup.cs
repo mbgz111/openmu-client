@@ -21,11 +21,14 @@ namespace Client.Main.Controls.UI.Gfx
         private readonly TextFieldControl _input;
         private readonly Func<string, string>? _filter;
         private readonly Action<string> _onAccept;
+        private readonly Action? _onCancel;
 
-        private OriginalInputPopup(string title, string question, Func<string, string>? filter, Action<string> onAccept)
+        private OriginalInputPopup(string title, string question, Func<string, string>? filter, Action<string> onAccept,
+            Action? onCancel, string? initial)
         {
             _filter = filter;
             _onAccept = onAccept;
+            _onCancel = onCancel;
             AutoViewSize = false;
             Interactive = true;
 
@@ -33,7 +36,7 @@ namespace Client.Main.Controls.UI.Gfx
 
             // An empty line under the question keeps it clear of the typed line.
             _panel.SetMessage(question + "\n\n");
-            _panel.ShowChoice("OK", "Cancel", Accept, Finish);
+            _panel.ShowChoice("OK", "Cancel", Accept, Cancel);
             Controls.Add(_panel);
             ControlSize = _panel.UnitSize;
             ViewSize = ControlSize;
@@ -47,22 +50,26 @@ namespace Client.Main.Controls.UI.Gfx
             _input.EnterKeyPressed += (_, _) => MuGame.ScheduleOnMainThread(Accept);
             _input.Click += (_, _) => _input.OnFocus();
             Controls.Add(_input);
+            if (!string.IsNullOrEmpty(initial))
+                _input.Value = initial;
         }
 
         /// <summary>
         /// Asks for a line of text. <paramref name="filter"/> cleans what is typed (length, allowed characters);
-        /// <paramref name="onAccept"/> gets the line when it is not empty.
+        /// <paramref name="onAccept"/> gets the line when it is not empty; <paramref name="onCancel"/> runs when the
+        /// box is closed without a line; <paramref name="initial"/> is the line it opens with.
         /// </summary>
-        public static void Show(string title, string question, Func<string, string>? filter, Action<string> onAccept)
+        public static void Show(string title, string question, Func<string, string>? filter, Action<string> onAccept,
+            Action? onCancel = null, string? initial = null)
         {
             var scene = MuGame.Instance?.ActiveScene;
             if (scene == null)
                 return;
 
             foreach (OriginalInputPopup open in scene.Controls.OfType<OriginalInputPopup>().ToList())
-                open.Close();
+                open.Cancel();
 
-            var popup = new OriginalInputPopup(title, question, filter, onAccept);
+            var popup = new OriginalInputPopup(title, question, filter, onAccept, onCancel, initial);
             popup.ShowDialog();
             popup.BringToFront();
             MuGame.ScheduleOnMainThread(() =>
@@ -89,6 +96,12 @@ namespace Client.Main.Controls.UI.Gfx
             Close();
         }
 
+        private void Cancel()
+        {
+            Finish();
+            _onCancel?.Invoke();
+        }
+
         private void Accept()
         {
             string text = _input.Value.Trim();
@@ -108,7 +121,7 @@ namespace Client.Main.Controls.UI.Gfx
             if (keys.IsKeyDown(Keys.Escape) && MuGame.Instance.PrevKeyboard.IsKeyUp(Keys.Escape))
             {
                 Scene?.ConsumeKeyboardEscape();
-                Finish();
+                Cancel();
             }
         }
 
