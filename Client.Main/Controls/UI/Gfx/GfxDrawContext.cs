@@ -86,6 +86,19 @@ namespace Client.Main.Controls.UI.Gfx
                 new Vector2(dest.Width / src.Width, dest.Height / src.Height), SpriteEffects.None, 0f);
         }
 
+        /// <summary>
+        /// Draws a texture turned around <paramref name="origin"/> (texture pixels), which lands on
+        /// <paramref name="position"/> (virtual UI units); the stage itself only places things upright.
+        /// </summary>
+        public void DrawRotated(Texture2D? texture, Vector2 position, Rectangle? source, Color color, float rotation,
+            Vector2 origin, float scale, bool straightAlpha)
+        {
+            if (texture == null || scale <= 0f)
+                return;
+            Use(!straightAlpha);
+            SpriteBatch.Draw(texture, position, source, color, rotation, origin, scale, SpriteEffects.None, 0f);
+        }
+
         /// <summary>Fills a box given in the coordinates of a node with a colour (premultiplied).</summary>
         public void FillBox(in GfxMatrix world, in GfxRect box, Color color)
         {
