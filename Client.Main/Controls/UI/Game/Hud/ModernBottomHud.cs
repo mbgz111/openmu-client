@@ -866,10 +866,16 @@ namespace Client.Main.Controls.UI.Game.Hud
             }
         }
 
+        /// <summary>
+        /// Companions whose life is shown (mount or guardian, Dark Raven), for the list of the Original interface.
+        /// </summary>
+        internal static readonly List<(string Name, int Current, int Maximum)> CompanionLives = new();
+
         private void RefreshCompanionLifeInfos()
         {
             _companionInfos[0] = null;
             _companionInfos[1] = null;
+            CompanionLives.Clear();
 
             int writeIndex = 0;
 
@@ -882,6 +888,10 @@ namespace Client.Main.Controls.UI.Game.Hud
             {
                 _companionInfos[writeIndex] = raven;
             }
+
+            foreach (CompanionLifeInfo? info in _companionInfos)
+                if (info is { } shown)
+                    CompanionLives.Add((shown.Name, shown.Current, shown.Maximum));
         }
 
         private bool TryGetHelperLifeInfo(out CompanionLifeInfo info)
@@ -984,6 +994,10 @@ namespace Client.Main.Controls.UI.Game.Hud
 
         private void DrawCompanionLifeBars(SpriteBatch sb, Texture2D pixel)
         {
+            // The Original interface has its own list of companions.
+            if (OriginalPetFrame.Usable)
+                return;
+
             if (_font == null)
             {
                 return;
