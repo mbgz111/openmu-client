@@ -1528,9 +1528,9 @@ namespace Client.Main.Scenes
             var windows = new System.Collections.Generic.List<(string, UIControl)>();
             foreach (var room in _chatRooms)
                 windows.Add(("Chat: " + room.Participants, room));
-            if (LetterRead is { Visible: true } read)
+            if (LetterRead is { IsOpen: true } read)
                 windows.Add(("Letter: " + read.Subject, read));
-            if (LetterCompose is { Visible: true } compose)
+            if (LetterCompose is { IsOpen: true } compose)
                 windows.Add(("Write Letter", compose));
             return windows;
         }

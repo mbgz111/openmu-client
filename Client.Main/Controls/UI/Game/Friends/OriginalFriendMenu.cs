@@ -374,10 +374,8 @@ namespace Client.Main.Controls.UI.Game.Friends
 
         private void OpenWindow()
         {
-            if (_selectedWindow is not { } window)
-                return;
-            window.Visible = true;
-            window.BringToFront();
+            if (_selectedWindow is MessengerWindowBase messenger)
+                messenger.Restore();
         }
 
         private void CloseWindow(UIControl? window)
