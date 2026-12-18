@@ -30,12 +30,15 @@ namespace Client.Main.Controls.UI.Gfx
         private const float StoreWidth = 146f, StoreHeight = 80f;
         private const float ChatWidth = 218f;
         private const float ItemBoxWidth = 158f, ItemBoxHeight = 96f;
+        // The name field of the plate is 120 wide from -59, so its middle is 1 right of the plate's origin.
+        private const float NameFieldMiddle = 1f;
+        private const int GensRanks = 14;
         private static readonly Color OwnNameColor = new(200, 255, 0);
 
         private static bool? _available;
         private static GfxMovie? _movie;
         private static Task<GfxMovie?>? _load;
-        private static GfxNode? _monster, _monsterFill, _chat, _chatBox, _store, _storeBox, _life, _lifeFill, _item, _itemBox;
+        private static GfxNode? _monster, _monsterFill, _chat, _chatBox, _store, _storeBox, _life, _lifeFill, _item, _itemBox, _plate, _gensMark;
         private static readonly List<GfxNode> _pieces = new();
 
         /// <summary>True when the Original interface is active and the file is ready to draw.</summary>
@@ -94,7 +97,22 @@ namespace Client.Main.Controls.UI.Gfx
                 if (_item?.Find("_txt") is { } itemText)
                     itemText.Visible = false;
 
+                // The name plate of a player: only its gens mark is drawn from it, the rest is written here.
+                _plate = _movie.Attach(holder, "mcPlayerName", "plate", 0f, 0f);
+                if (_plate?.Find("_info") is { } info)
+                {
+                    foreach (GfxNode child in _plate.Children)
+                        child.Visible = ReferenceEquals(child, info);
+                    foreach (GfxNode child in info.Children)
+                        child.Visible = false;
+                    _gensMark = info.Find("_GensMark");
+                    if (_gensMark != null)
+                        _gensMark.Visible = true;
+                }
+
                 _pieces.Add(_monster);
+                if (_plate != null)
+                    _pieces.Add(_plate);
                 _pieces.Add(_chat);
                 _pieces.Add(_store);
                 if (_item != null)
@@ -205,7 +223,7 @@ namespace Client.Main.Controls.UI.Gfx
         /// Name (with the guild line above it, if any) and life bar of the own character, the bar just above
         /// <paramref name="anchor"/> (window pixels).
         /// </summary>
-        public static void DrawPlayer(SpriteBatch spriteBatch, Vector2 anchor, string? guildLine, string name, float health)
+        public static void DrawPlayer(SpriteBatch spriteBatch, Vector2 anchor, string? guildLine, string name, float health, int gensMark = -1)
         {
             if (!Ready)
                 return;
@@ -215,6 +233,7 @@ namespace Client.Main.Controls.UI.Gfx
             float bottom = at.Y;
             if (DrawLifeBar(spriteBatch, new Vector2(at.X - bar.X / 2f, at.Y - bar.Y), health))
                 bottom = at.Y - bar.Y - 1f;
+            DrawGensMark(spriteBatch, new Vector2(at.X, bottom + 1f), gensMark);
 
             using SpriteBatchScope scope = TextScope(spriteBatch);
             Vector2 size = OrnateDraw.Measure(name, FontSize);
@@ -225,6 +244,32 @@ namespace Client.Main.Controls.UI.Gfx
                 Vector2 guildSize = OrnateDraw.Measure(guildLine, FontSize);
                 Outlined(spriteBatch, guildLine, new Vector2(at.X - guildSize.X / 2f, y - MathF.Ceiling(guildSize.Y) - 1f), OwnNameColor);
             }
+        }
+
+        /// <summary>
+        /// Frame of the gens mark of the file for a gens (1 Duprian, 2 Vanert) and a rank (1 = the highest of the
+        /// fourteen); -1 when there is no mark to show.
+        /// </summary>
+        public static int GensMarkFrame(int gens, uint rank)
+        {
+            if (gens is not (1 or 2) || rank is < 1 or > GensRanks)
+                return -1;
+            return (gens == 1 ? 0 : GensRanks) + (int)rank - 1;
+        }
+
+        /// <summary>
+        /// The gens mark of the file left of a name, where the name plate of the file has it:
+        /// <paramref name="origin"/> (virtual units) is the middle of the name at the line under it.
+        /// </summary>
+        public static void DrawGensMark(SpriteBatch spriteBatch, Vector2 origin, int frame, float alpha = 1f)
+        {
+            if (frame < 0 || !Ready || _plate == null || _gensMark == null)
+                return;
+
+            origin = UiScaler.SnapToPixel(origin);
+            Show(_plate);
+            _gensMark.GotoFrame(frame);
+            _movie!.Draw(spriteBatch, new GfxMatrix(Scale, 0f, 0f, Scale, origin.X - NameFieldMiddle * Scale, origin.Y), alpha);
         }
 
         /// <summary>Size of the life bar of <see cref="DrawLifeBar"/> in virtual units.</summary>

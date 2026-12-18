@@ -182,7 +182,9 @@ namespace Client.Main.Objects.Player
                     }
 
                     float life = charState.MaximumHealth > 0 ? Math.Clamp(charState.CurrentHealth / (float)charState.MaximumHealth, 0f, 1f) : 0f;
-                    Client.Main.Helpers.OverheadNameplateRenderer.EnqueuePlayerPlate(own, Name, ownGuild, life, Constants.RENDER_SCALE);
+                    var ownGens = _networkManager.GetGensManager();
+                    int ownMark = Client.Main.Controls.UI.Gfx.GfxOverhead.GensMarkFrame((int)ownGens.Gens, ownGens.Rank);
+                    Client.Main.Helpers.OverheadNameplateRenderer.EnqueuePlayerPlate(own, Name, ownGuild, life, Constants.RENDER_SCALE, ownMark);
                 }
 
                 return;
@@ -243,6 +245,8 @@ namespace Client.Main.Objects.Player
                 var lines = new (string Text, Color Color)[] { (guildLine, guildText), (Name, nameText) };
                 float top = Client.Main.Controls.UI.Gfx.GfxOverhead.DrawName(sb, new Vector2(screen.X, screen.Y), lines);
                 Vector2 middle = Client.Main.Controls.UI.Gfx.GfxOverhead.ToVirtual(new Vector2(screen.X, screen.Y));
+                if (_networkManager.GetGensManager().TryGetPlayerGens(id, out var memberGens, out uint memberRank))
+                    Client.Main.Controls.UI.Gfx.GfxOverhead.DrawGensMark(sb, middle, Client.Main.Controls.UI.Gfx.GfxOverhead.GensMarkFrame((int)memberGens, memberRank));
                 Vector2 lineSize = Client.Main.Controls.UI.Ornate.OrnateDraw.Measure(guildLine, Client.Main.Controls.UI.Gfx.GfxOverhead.FontSize);
                 int side = Math.Max(8, (int)lineSize.Y - 2);
                 var mark = new Rectangle((int)(middle.X - lineSize.X / 2f) - side - 3, (int)top + 1, side, side);

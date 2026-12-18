@@ -12,8 +12,9 @@ namespace Client.Main.Helpers
         private readonly struct QueuedNameplate
         {
             public QueuedNameplate(SpriteFont font, Vector3 screen, string name, float? healthFraction, float renderScale,
-                bool hoverLabel = false, bool playerPlate = false, string guildLine = null)
+                bool hoverLabel = false, bool playerPlate = false, string guildLine = null, int gensMark = -1)
             {
+                GensMark = gensMark;
                 PlayerPlate = playerPlate;
                 GuildLine = guildLine;
                 Font = font;
@@ -32,6 +33,7 @@ namespace Client.Main.Helpers
             public bool HoverLabel { get; }
             public bool PlayerPlate { get; }
             public string GuildLine { get; }
+            public int GensMark { get; }
         }
 
         // 13 px: an ArialUi size, so the glyphs are drawn 1:1 (scaled glyphs go soft and uneven).
@@ -120,24 +122,24 @@ namespace Client.Main.Helpers
         /// Queues the hover name of an NPC/player. Like the nameplates it is drawn with the interface, at the window's
         /// resolution, so render scale neither blurs nor resizes the text.
         /// </summary>
-        public static void EnqueueHoverLabel(Vector3 screen, string name, float renderScale)
+        public static void EnqueueHoverLabel(Vector3 screen, string name, float renderScale, int gensMark = -1)
         {
             if (string.IsNullOrWhiteSpace(name))
                 return;
 
-            s_queue.Add(new QueuedNameplate(null, screen, name, null, renderScale, hoverLabel: true));
+            s_queue.Add(new QueuedNameplate(null, screen, name, null, renderScale, hoverLabel: true, gensMark: gensMark));
         }
 
         /// <summary>
         /// Queues the name and life bar that stay above the own character in the Original interface (the game's
         /// "Character Info"). Nothing is drawn for it in the other interfaces.
         /// </summary>
-        public static void EnqueuePlayerPlate(Vector3 screen, string name, string guildLine, float healthFraction, float renderScale)
+        public static void EnqueuePlayerPlate(Vector3 screen, string name, string guildLine, float healthFraction, float renderScale, int gensMark = -1)
         {
             if (string.IsNullOrWhiteSpace(name))
                 return;
 
-            s_queue.Add(new QueuedNameplate(null, screen, name, healthFraction, renderScale, playerPlate: true, guildLine: guildLine));
+            s_queue.Add(new QueuedNameplate(null, screen, name, healthFraction, renderScale, playerPlate: true, guildLine: guildLine, gensMark: gensMark));
         }
 
         /// <param name="targetScale">Size of the target drawn into relative to the scene target the positions were
@@ -176,12 +178,13 @@ namespace Client.Main.Helpers
                         var at = new Vector2(screen.X, screen.Y);
                         if (entry.PlayerPlate)
                         {
-                            Client.Main.Controls.UI.Gfx.GfxOverhead.DrawPlayer(spriteBatch, at, entry.GuildLine, entry.Name, entry.HealthFraction ?? 1f);
+                            Client.Main.Controls.UI.Gfx.GfxOverhead.DrawPlayer(spriteBatch, at, entry.GuildLine, entry.Name, entry.HealthFraction ?? 1f, entry.GensMark);
                         }
                         else if (entry.HoverLabel)
                         {
                             s_originalLine[0] = (entry.Name, new Color(176, 224, 230));
                             Client.Main.Controls.UI.Gfx.GfxOverhead.DrawName(spriteBatch, at, s_originalLine);
+                            Client.Main.Controls.UI.Gfx.GfxOverhead.DrawGensMark(spriteBatch, Client.Main.Controls.UI.Gfx.GfxOverhead.ToVirtual(at), entry.GensMark);
                         }
                         else
                         {
