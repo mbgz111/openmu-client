@@ -29,11 +29,12 @@ namespace Client.Main.Controls.UI.Gfx
         private const float BoxArtWidth = 158f, BoxArtHeight = 96f;
         private const float StoreWidth = 146f, StoreHeight = 80f;
         private const float ChatWidth = 218f;
+        private const float ItemBoxWidth = 158f, ItemBoxHeight = 96f;
 
         private static bool? _available;
         private static GfxMovie? _movie;
         private static Task<GfxMovie?>? _load;
-        private static GfxNode? _monster, _monsterFill, _chat, _chatBox, _store, _storeBox, _life, _lifeFill;
+        private static GfxNode? _monster, _monsterFill, _chat, _chatBox, _store, _storeBox, _life, _lifeFill, _item, _itemBox;
         private static readonly List<GfxNode> _pieces = new();
 
         /// <summary>True when the Original interface is active and the file is ready to draw.</summary>
@@ -86,9 +87,17 @@ namespace Client.Main.Controls.UI.Gfx
                 _life = _movie.Attach(holder, "mcPlayerHP", "life", 0f, 0f);
                 _lifeFill = _life?.Find("mcValue");
 
+                // The box of the name of an item lying on the ground.
+                _item = _movie.Attach(holder, "mcItemName", "item", 0f, 0f);
+                _itemBox = _item?.Find("_bg");
+                if (_item?.Find("_txt") is { } itemText)
+                    itemText.Visible = false;
+
                 _pieces.Add(_monster);
                 _pieces.Add(_chat);
                 _pieces.Add(_store);
+                if (_item != null)
+                    _pieces.Add(_item);
                 if (_life != null)
                     _pieces.Add(_life);
                 return true;
@@ -167,6 +176,28 @@ namespace Client.Main.Controls.UI.Gfx
             using SpriteBatchScope scope = TextScope(spriteBatch);
             Vector2 size = OrnateDraw.Measure(name, FontSize);
             Outlined(spriteBatch, name, new Vector2(at.X - size.X / 2f, nameBottom - MathF.Ceiling(size.Y)), Color.White);
+        }
+
+        /// <summary>
+        /// The name of an item on the ground in the box of the file, its bottom centre on
+        /// <paramref name="anchor"/> (window pixels). False when the file has no such box.
+        /// </summary>
+        public static bool DrawItem(SpriteBatch spriteBatch, Vector2 anchor, string name, Color color)
+        {
+            if (!Ready || _item == null || _itemBox == null || string.IsNullOrEmpty(name))
+                return false;
+
+            Vector2 at = ToVirtual(anchor);
+            Vector2 size = OrnateDraw.Measure(name, FontSize);
+            float width = MathF.Ceiling(size.X) + 12f, height = MathF.Ceiling(size.Y) + 6f;
+            var corner = UiScaler.SnapToPixel(new Vector2(at.X - width / 2f, at.Y - height));
+            Show(_item);
+            _itemBox.Matrix = new GfxMatrix(width / Scale / ItemBoxWidth, 0f, 0f, height / Scale / ItemBoxHeight, 0f, 0f);
+            _movie!.Draw(spriteBatch, new GfxMatrix(Scale, 0f, 0f, Scale, corner.X, corner.Y));
+
+            using SpriteBatchScope scope = TextScope(spriteBatch);
+            OrnateDraw.Text(spriteBatch, name, UiScaler.SnapToPixel(new Vector2(at.X - size.X / 2f, corner.Y + 3f)), FontSize, color, 1f);
+            return true;
         }
 
         /// <summary>Size of the life bar of <see cref="DrawLifeBar"/> in virtual units.</summary>
