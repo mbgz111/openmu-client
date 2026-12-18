@@ -341,33 +341,10 @@ namespace Client.Main.Controls.UI.Game.Skills
                 return;
 
             SkillEntryState skill = _skills[_hovered];
-            var definition = SkillDatabase.GetSkillDefinition(skill.SkillId);
-            var lines = new List<(string Text, Color Color)>
-            {
-                (SkillDatabase.GetSkillName(skill.SkillId), new Color(255, 204, 102)),
-            };
-            Color text = new(230, 230, 230);
-            if (skill.SkillLevel > 0)
-                lines.Add(($"Level {skill.SkillLevel}", text));
-            if (definition != null)
-            {
-                if (definition.ManaCost > 0)
-                    lines.Add(($"Mana: {definition.ManaCost}", ManaColor));
-                if (definition.AbilityGaugeCost > 0)
-                    lines.Add(($"AG: {definition.AbilityGaugeCost}", AgColor));
-                if (definition.Damage > 0)
-                    lines.Add(($"Damage: {definition.Damage}", text));
-                if (definition.Distance > 0)
-                    lines.Add(($"Range: {definition.Distance}", text));
-            }
-
-            string? key = HotbarKeyOf?.Invoke(skill.SkillId);
-            if (!string.IsNullOrEmpty(key))
-                lines.Add(($"Key: {key}", text));
 
             // Beside the list, so that the box covers neither the other skills nor the bar.
             using var scope = Game.Inventory.PlayerShopUi.BeginUiBatch();
-            GfxTooltip.Draw(sb, lines, DisplayRectangle);
+            OriginalSkillTip.Draw(sb, skill, HotbarKeyOf?.Invoke(skill.SkillId), DisplayRectangle);
         }
 
         private void DrawDetail(SpriteBatch sb, Rectangle area, SkillEntryState? skill, float alpha)

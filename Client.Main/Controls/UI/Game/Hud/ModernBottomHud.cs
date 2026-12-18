@@ -236,6 +236,8 @@ namespace Client.Main.Controls.UI.Game.Hud
 
                 if (_potionPickerOpen)
                     DrawPotionPicker(spriteBatch, pixel);
+                else if (IsOriginalRenderer)
+                    DrawOriginalSkillTip(spriteBatch);
             }
             finally
             {

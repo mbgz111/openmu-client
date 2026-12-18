@@ -335,6 +335,15 @@ namespace Client.Main.Controls.UI.Game.Hud
             movie.Draw(sb, _originalTransform, Alpha);
         }
 
+        /// <summary>The game's skill box over the skill slot under the pointer.</summary>
+        private void DrawOriginalSkillTip(SpriteBatch sb)
+        {
+            if (_hoveredSlot < PotionSlotCount || _hoveredSlot >= _slotSkills.Length || _skillPanel.Visible)
+                return;
+            if (_slotSkills[_hoveredSlot] is { } skill)
+                Skills.OriginalSkillTip.Draw(sb, skill, SlotKeyLabels[_hoveredSlot], _slotRects[_hoveredSlot], above: true);
+        }
+
         private bool IsPoisoned() =>
             MuGame.Network?.GetBuffManager()?.HasBuff(_state.Id, BuffEffectId.Poison) == true;
 

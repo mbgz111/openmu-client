@@ -42,7 +42,7 @@ namespace Client.Main.Controls.UI.Game.Skills
 
         private static readonly Color HeaderColor = new(171, 171, 171);
         private static readonly Color NameColor = new(255, 192, 0);
-        private static readonly Color TextColor = new(214, 214, 214);
+        private static readonly Color TextColor = GfxSkillTooltip.TextColor;
         private static readonly Color MissingColor = new(220, 70, 60);
         private static readonly Color FadedColor = new(150, 150, 150);
 
@@ -434,7 +434,7 @@ namespace Client.Main.Controls.UI.Game.Skills
 
             bool onServer = _onServer.Contains(slot.Skill);
             int level = Level(slot.Skill);
-            var lines = new List<(string Text, Color Color)>(5) { (SkillName(slot.Skill), NameColor) };
+            var lines = new List<(string Text, Color Color)>(4);
             if (onServer)
             {
                 lines.Add(($"{Format(1774, "Level: %d", level)} / {slot.MaxLevel}", TextColor));
@@ -447,7 +447,7 @@ namespace Client.Main.Controls.UI.Game.Skills
             }
 
             using SpriteBatchScope? scope = PlayerShopUi.BeginUiBatch();
-            GfxTooltip.Draw(spriteBatch, lines, _buttons[hovered].Bounds);
+            GfxSkillTooltip.Draw(spriteBatch, SkillName(slot.Skill), lines, _buttons[hovered].Bounds);
         }
     }
 }
