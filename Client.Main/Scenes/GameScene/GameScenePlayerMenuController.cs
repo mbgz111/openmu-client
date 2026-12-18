@@ -54,6 +54,9 @@ namespace Client.Main.Scenes
             _playerMenuHint.BringToFront();
         }
 
+        private static bool OriginalInterface =>
+            Client.Main.Controls.UI.UiThemeManager.CurrentId == Client.Main.Controls.UI.UiThemeId.Original;
+
         public bool IsMenuVisible => _playerContextMenu?.Visible == true;
 
         public void HideMenu()
@@ -93,7 +96,8 @@ namespace Client.Main.Scenes
                 bool rightClickReleased = prevUiMouse.RightButton == ButtonState.Pressed &&
                                           uiMouse.RightButton == ButtonState.Released;
 
-                if (altPressed && rightClickReleased)
+                // The game itself has no such menu: with its interface the commands are those of the command window (D).
+                if (altPressed && rightClickReleased && !OriginalInterface)
                 {
                     ShowPlayerContextMenu(hoveredPlayer, uiMouse.Position);
                     _scene.SetMouseInputConsumed();
@@ -214,7 +218,7 @@ namespace Client.Main.Scenes
             bool ctrlDown = keyboardState.IsKeyDown(Keys.LeftControl) || keyboardState.IsKeyDown(Keys.RightControl);
             bool menuOpen = _playerContextMenu?.Visible == true;
             bool playerValid = hoveredPlayer != null && hoveredPlayer != _scene.Hero && hoveredPlayer.World == _scene.World;
-            bool shouldShow = playerValid && !ctrlDown && !menuOpen && _playerMenuHintCooldown <= 0;
+            bool shouldShow = playerValid && !ctrlDown && !menuOpen && _playerMenuHintCooldown <= 0 && !OriginalInterface;
 
             if (!playerValid)
             {

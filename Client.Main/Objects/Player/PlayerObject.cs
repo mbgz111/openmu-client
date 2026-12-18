@@ -177,7 +177,7 @@ namespace Client.Main.Objects.Player
                     string ownGuild = null;
                     if (guilds != null && guilds.TryGetPlayerGuild(charState.Id, out var mine, out var myRole) && mine != null)
                     {
-                        string myRoleName = GuildManager.GetRoleName(myRole);
+                        string myRoleName = Client.Main.Controls.UI.Game.Guild.OriginalGuildPositionWindow.PositionName(myRole); // the game's own names
                         ownGuild = myRoleName.Length > 0 ? $"[{mine.Name}] {myRoleName}" : $"[{mine.Name}]";
                     }
 
@@ -212,7 +212,9 @@ namespace Client.Main.Objects.Player
             if (screen.Z < 0f || screen.Z > 1f)
                 return;
 
-            string roleName = GuildManager.GetRoleName(role);
+            string roleName = Client.Main.Controls.UI.Gfx.GfxOverhead.Ready
+                ? Client.Main.Controls.UI.Game.Guild.OriginalGuildPositionWindow.PositionName(role)
+                : GuildManager.GetRoleName(role);
             string guildLine = roleName.Length > 0 ? $"[{guild.Name}] {roleName}" : $"[{guild.Name}]";
 
             font = GraphicsManager.GetScreenFont(Constants.BASE_FONT_SIZE * 0.4f * Constants.RENDER_SCALE, out float scale);
