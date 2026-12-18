@@ -25,6 +25,11 @@ namespace Client.Main.Core.Client
         /// </summary>
         public byte SkillLevel { get; set; }
         /// <summary>
+        /// True for a skill of the master skill tree. The server sends those in a list of their own, before the
+        /// list of the other skills.
+        /// </summary>
+        public bool IsMaster { get; set; }
+        /// <summary>
         /// Gets or sets the current display value of the skill, if applicable.
         /// This could represent a percentage or a numerical value shown to the player.
         /// </summary>
@@ -1836,11 +1841,36 @@ namespace Client.Main.Core.Client
         /// <summary>
         /// Clears the character's skill list.
         /// </summary>
-        public void ClearSkillList()
+        /// <param name="keepMaster">Keeps the skills of the master skill tree, which are not part of the skill list packet.</param>
+        public void ClearSkillList(bool keepMaster = false)
         {
-            _skillList.Clear();
+            if (keepMaster)
+            {
+                foreach (var entry in _skillList)
+                {
+                    if (!entry.Value.IsMaster)
+                        _skillList.TryRemove(entry.Key, out _);
+                }
+            }
+            else
+            {
+                _skillList.Clear();
+            }
+
             _logger.LogDebug("Skill list cleared.");
         }
+
+        /// <summary>Level of a learned skill, passive skills of the master tree included; 0 when it is not learned.</summary>
+        public int GetSkillLevel(ushort skillId) => _skillList.TryGetValue(skillId, out var entry) ? entry.SkillLevel : 0;
+
+        /// <summary>True when the character has learned the skill.</summary>
+        public bool KnowsSkill(ushort skillId) => _skillList.ContainsKey(skillId);
+
+        private static bool IsUsableMasterSkill(ushort skillId) =>
+            SkillDatabase.GetSkillDefinition(skillId)?.SkillUseType == (byte)global::Client.Data.BMD.SkillUseType.MasterActive;
+
+        /// <summary>True when the skill is known as a skill of the master skill tree.</summary>
+        public bool HasMasterSkill(ushort skillId) => _skillList.TryGetValue(skillId, out var entry) && entry.IsMaster;
 
         /// <summary>
         /// Adds or updates a skill in the character's skill list.
@@ -1873,7 +1903,11 @@ namespace Client.Main.Core.Client
         public IEnumerable<SkillEntryState> GetSkills()
         {
             foreach (var skill in _skillList.Values.OrderBy(s => s.SkillId))
-                yield return skill;
+            {
+                // The passive skills of the master tree are not skills to use: they only show in the tree.
+                if (!skill.IsMaster || IsUsableMasterSkill(skill.SkillId))
+                    yield return skill;
+            }
 
             if (!_darkRavenEquipped)
                 yield break;

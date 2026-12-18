@@ -281,7 +281,11 @@ namespace Client.Main.Controls.UI.Game.Character
 
             GfxNode? master = window.Find("btnMasterSkillTree");
             _originalMasterHovered = _originalCanMaster && OriginalBox(master).Contains(hit);
-            if (released && _originalMasterHovered && MuGame.Instance.ActiveScene is GameScene scene && scene.MasteryTree is { } tree)
+            if (released && _originalMasterHovered && MuGame.Instance.ActiveScene is GameScene original && original.ToggleOriginalMasterTree())
+            {
+                SoundController.Instance.PlayBuffer("Sound/iButtonClick.wav");
+            }
+            else if (released && _originalMasterHovered && MuGame.Instance.ActiveScene is GameScene scene && scene.MasteryTree is { } tree)
             {
                 SoundController.Instance.PlayBuffer("Sound/iButtonClick.wav");
                 tree.Visible = !tree.Visible;

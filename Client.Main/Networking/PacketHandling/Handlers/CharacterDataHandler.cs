@@ -136,6 +136,9 @@ namespace Client.Main.Networking.PacketHandling.Handlers
         {
             try
             {
+                // A character enters the game: the skills of the one before do not belong to it.
+                _characterState.ClearSkillList();
+
                 ushort mapId = 0;
                 byte x = 0, y = 0;
                 ulong currentExp = 0, nextExp = 1;
@@ -1020,7 +1023,8 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     break;
             }
 
-            if (skillId > 0)
+            // A skill of the master tree keeps its own entry, with the level of the tree.
+            if (skillId > 0 && !_characterState.HasMasterSkill(skillId))
             {
                 _characterState.AddOrUpdateSkill(new SkillEntryState { SkillId = skillId, SkillLevel = level });
             }
@@ -1056,7 +1060,8 @@ namespace Client.Main.Networking.PacketHandling.Handlers
         private void ParseFullSkillList(Memory<byte> packet, byte count)
         {
             _logger.LogInformation("✨ SkillListUpdate ({Version}): {Count} skills.", _targetVersion, count);
-            _characterState.ClearSkillList();
+            // The master skills came in their own list, before this one.
+            _characterState.ClearSkillList(keepMaster: true);
 
             switch (_targetVersion)
             {
@@ -1065,6 +1070,8 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     for (int i = 0; i < count; i++)
                     {
                         var e = listS6[i];
+                        if (_characterState.HasMasterSkill(e.SkillNumber))
+                            continue;
                         _characterState.AddOrUpdateSkill(new SkillEntryState { SkillId = e.SkillNumber, SkillLevel = e.SkillLevel });
                         _logger.LogDebug("  -> Skill {Idx}: ID={Id}, Lvl={Lvl}", e.SkillIndex, e.SkillNumber, e.SkillLevel);
                     }
@@ -1221,6 +1228,7 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     {
                         SkillId = upd.MasterSkillNumber,
                         SkillLevel = upd.Level,
+                        IsMaster = true,
                         DisplayValue = upd.DisplayValue,
                         NextDisplayValue = upd.DisplayValueOfNextLevel
                     });
@@ -1272,6 +1280,7 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     {
                         SkillId = skillNumber,
                         SkillLevel = entry[1],
+                        IsMaster = true,
                         DisplayValue = BinaryPrimitives.ReadSingleLittleEndian(entry.Slice(4, 4)),
                         NextDisplayValue = BinaryPrimitives.ReadSingleLittleEndian(entry.Slice(8, 4))
                     });

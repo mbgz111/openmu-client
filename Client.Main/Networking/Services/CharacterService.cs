@@ -1403,6 +1403,29 @@ namespace Client.Main.Networking.Services
         }
 
         /// <summary>
+        /// Asks the server to put one master level point into a master skill.
+        /// </summary>
+        /// <param name="skillId">The master skill to learn or to raise by one level.</param>
+        public async Task SendAddMasterSkillPointRequestAsync(ushort skillId)
+        {
+            if (!_connectionManager.IsConnected)
+            {
+                _logger.LogError("Not connected — cannot send master skill point request.");
+                return;
+            }
+
+            try
+            {
+                await _connectionManager.Connection.SendAddMasterSkillPointAsync(skillId);
+                _logger.LogInformation("Master skill point request sent for skill {SkillId}.", skillId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error sending master skill point request for skill {SkillId}.", skillId);
+            }
+        }
+
+        /// <summary>
         /// Sends a request to pick up a dropped item or money by its network ID.
         /// </summary>
         /// <returns>True if the request was sent successfully, false otherwise.</returns>

@@ -299,7 +299,7 @@ namespace Client.Main.Controls.UI.Game.Hud
         }
 
         private int GetLevel(ushort skillId) =>
-            _state.GetSkills()?.FirstOrDefault(s => s.SkillId == skillId)?.SkillLevel ?? 0;
+            _state.GetSkillLevel(skillId);
 
         // Draw.
         public override void Draw(GameTime gameTime)

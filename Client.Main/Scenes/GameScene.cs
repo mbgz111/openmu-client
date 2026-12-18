@@ -141,6 +141,28 @@ namespace Client.Main.Scenes
         internal Controls.UI.Game.Skills.MasterSkillTreeControl MasteryTree => _masteryTree;
         internal MasteryTreeControl ClassicMasteryTree => _classicMasteryTree;
 
+        private Controls.UI.Game.Skills.OriginalMasterSkillTree _originalMasterTree;
+
+        /// <summary>
+        /// Opens or closes the game's own master skill tree. Returns false when the Original interface is not
+        /// active or the game data lacks the window, so the caller opens the tree of the other themes.
+        /// </summary>
+        internal bool ToggleOriginalMasterTree()
+        {
+            if (!Client.Main.Controls.UI.Game.Skills.OriginalMasterSkillTree.Usable)
+                return false;
+
+            if (_originalMasterTree == null)
+            {
+                _originalMasterTree = new Client.Main.Controls.UI.Game.Skills.OriginalMasterSkillTree(MuGame.Network.GetCharacterState());
+                Controls.Add(_originalMasterTree);
+                _ = _originalMasterTree.Initialize();
+            }
+
+            _originalMasterTree.Toggle();
+            return true;
+        }
+
         public override bool CanRenderWhileInitializing => true;
 
         public static readonly IReadOnlyDictionary<byte, Type> MapWorldRegistry = DiscoverWorlds();

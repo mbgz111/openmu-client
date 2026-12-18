@@ -181,6 +181,7 @@ namespace Client.Main.Scenes
             hotkeys.OnKeyPressed(Keys.V, ToggleInventory, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.C, ToggleCharacterInfo, when: WhenCharacterInfoToggle);
             hotkeys.OnKeyPressed(Keys.M, ToggleMoveCommand, when: WhenMoveCommandToggle);
+            hotkeys.OnKeyPressed(Keys.A, ToggleMasterTree, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.G, ToggleGuildWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.F, ToggleFriendWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.T, ToggleQuestJournal, when: WhenNotUiInput);
@@ -263,6 +264,16 @@ namespace Client.Main.Scenes
             if (!wasVisible)
             {
                 SoundController.Instance.PlayBuffer("Sound/iCreateWindow.wav");
+            }
+        }
+
+        /// <summary>The game's key for the master skill tree; only a master class has one.</summary>
+        private void ToggleMasterTree(HotkeyContext context)
+        {
+            if (MuGame.Network?.GetCharacterState() is { } state
+                && Client.Main.Controls.UI.Game.Skills.OriginalMasterSkillTree.IsMasterClass(state.Class))
+            {
+                _scene.ToggleOriginalMasterTree();
             }
         }
 
