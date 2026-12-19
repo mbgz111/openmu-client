@@ -195,6 +195,9 @@ namespace Client.Main
         public static float SUN_STRENGTH = 0.35f;
         /// <summary>New stylised models (Assets/NewModels) in place of the original ones where one exists.</summary>
         public static bool NEW_MODELS = true;
+        // Full-body AI character models (Soul Master test). Off: Marco chose the original
+        // MU character models with repainted textures instead.
+        public static bool NEW_CHARACTER_MODELS = false;
         /// <summary>0 = the map's baked light as it is, 1 = evenly lit ground (painted style).</summary>
         public static float TERRAIN_LIGHT_EVENNESS = 0.6f;
         public static float SUN_SHADOW_STRENGTH = 0.6f;

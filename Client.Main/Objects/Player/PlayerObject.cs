@@ -1693,7 +1693,7 @@ namespace Client.Main.Objects.Player
 
         public override void Update(GameTime gameTime)
         {
-            if (Constants.NEW_MODELS)
+            if (Constants.NEW_CHARACTER_MODELS)
                 ApplyNewStyleBody();
 
             if (IsMainWalker)
