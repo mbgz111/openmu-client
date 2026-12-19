@@ -31,6 +31,12 @@ namespace Client.Main.Objects.Worlds.Lorencia
         private const float HEIGHT_GRADIENT = 0.5f;
 
         private readonly Random _random;
+        private bool _isNewBush;
+        private static readonly string[] NewBushModels = { "BushA.bmd", "BushB.bmd", "BushC.bmd" };
+
+        // Tile 141,128 of Lorencia, where the plaza fountain stands (WaterSpoutObject).
+        private static readonly Vector2 PlazaFountain = new(141.5f * Constants.TERRAIN_SCALE, 128.5f * Constants.TERRAIN_SCALE);
+        private const float PlazaFountainClearRadius = 3.6f * Constants.TERRAIN_SCALE;
 
         public GrassObject()
         {
@@ -45,8 +51,38 @@ namespace Client.Main.Objects.Worlds.Lorencia
         public override async Task Load()
         {
             var idx = (Type - (ushort)ModelType.Grass01 + 1).ToString().PadLeft(2, '0');
-            Model = await BMDLoader.Instance.Prepare($"Object1/Grass{idx}.bmd");
+            // New style: the plants become one of the painted bushes (Assets/NewModels/Bush*.bmd), smaller and
+            // sitting on the ground. Without them the original plant is used.
+            if (Constants.NEW_MODELS && Constants.REMASTERED_TEXTURES && World is Client.Main.Worlds.LorenciaWorld)
+            {
+                string bush = NewBushModels[(Type - (ushort)ModelType.Grass01) % NewBushModels.Length];
+                Model = await BMDLoader.Instance.Prepare(BMDLoader.NewModelPrefix + bush);
+                if (Model != null)
+                {
+                    _isNewBush = true;
+                    var rng = new Random((int)(Position.X * 7 + Position.Y * 13));
+                    Scale *= 0.75f + (float)rng.NextDouble() * 0.3f;
+                    Angle = new Vector3(0f, 0f, (float)(rng.NextDouble() * MathHelper.TwoPi));
+                }
+            }
+
+            Model ??= await BMDLoader.Instance.Prepare($"Object1/Grass{idx}.bmd");
             await base.Load();
+
+            // With the new plaza fountain the plants that grew over the old statue are left out.
+            if (Constants.NEW_MODELS && World is Client.Main.Worlds.LorenciaWorld &&
+                Vector2.Distance(new Vector2(Position.X, Position.Y), PlazaFountain) < PlazaFountainClearRadius)
+            {
+                Hidden = true;
+                return;
+            }
+
+            if (_isNewBush)
+            {
+                _modelHeight = (BoundingBoxLocal.Max.Z - BoundingBoxLocal.Min.Z) * TotalScale;
+                Position = new Vector3(Position.X, Position.Y, World.Terrain.RequestTerrainHeight(Position.X, Position.Y) - 4f);
+                return;
+            }
 
             // Calculate model height and terrain height
             _modelHeight = (BoundingBoxLocal.Max.Z - BoundingBoxLocal.Min.Z) * TotalScale;

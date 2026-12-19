@@ -26,14 +26,17 @@ namespace Client.Main.Objects.Worlds.Lorencia
 
         public override async Task Load()
         {
-            // The plaza fountain is the first of the new stylised models (Assets/NewModels): one mesh, no water layer.
+            // The plaza fountain is the first of the new stylised models (Assets/NewModels).
             Model = Constants.NEW_MODELS && Constants.REMASTERED_TEXTURES
                 ? await BMDLoader.Instance.Prepare(BMDLoader.NewModelPrefix + "Fountain.bmd")
                 : null;
             if (Model != null)
             {
-                BlendMesh = -1;
-                _scrollWater = false;
+                // Mesh 1 is the water layer (tools/glb2bmd.py --water): added on top and scrolled, so the water runs.
+                BlendMesh = Model.Meshes.Length > 1 ? 1 : -1;
+                TextureCoordinateOffsetMeshIndex = BlendMesh;
+                _scrollWater = BlendMesh >= 0;
+                BlendMeshLight = 0.9f;
                 Light = Vector3.One;
             }
 
