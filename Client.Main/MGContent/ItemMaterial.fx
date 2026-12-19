@@ -421,10 +421,18 @@ float3 ShadeUpgradeStylized(float3 diffuse, float3 light, float3 worldPos, float
     float pulse = 0.85 + ItemMotion.w * 0.15;
     float3 edgeColor = lerp(tint, float3(1.0, 1.0, 1.0), edge * 0.55); // the rim turns white where it is strongest
 
-    float3 rgb = diffuse * light * (1.0 + 0.25 * tier);         // a little brighter with the level
-    rgb += tint * diffuse * (0.22 * tier);                      // the glow colour soaks into the part
-    rgb += edgeColor * (edge * (0.45 + 1.25 * tier) * pulse);   // light on the edges
-    rgb += tint * (band * 0.45 * tier);                         // travelling band
+    // Stronger read of the level (Marco, 19 dec): fuller colour, a crisp bright outline and a shimmer at +13.
+    float3 lit = diffuse * light;
+    float grey = dot(lit, float3(0.299, 0.587, 0.114));
+    lit = lerp(float3(grey, grey, grey), lit, 1.0 + 0.35 * tier);          // more saturated with the level
+    float3 rgb = lit * (1.0 + 0.40 * tier);                                 // brighter with the level
+    rgb += tint * diffuse * (0.35 * tier);                                  // the glow colour soaks into the part
+    float outline = pow(1.0 - facing, 4.0);                                 // thin silhouette line
+    rgb += edgeColor * (edge * (0.55 + 1.60 * tier) * pulse);               // light on the edges
+    rgb += float3(1.0, 1.0, 1.0) * (outline * 1.4 * tier);                  // white outline
+    rgb += tint * (band * 0.75 * tier);                                     // travelling band
+    float sparkle = frac(sin(dot(floor(worldPos * 0.12), float3(12.9898, 78.233, 37.719)) + floor(ItemMotion.x * 40.0)) * 43758.5453);
+    rgb += tint * (smoothstep(0.985, 1.0, sparkle) * 1.5 * saturate(tier * 2.0 - 1.0)); // sparkles from +9
     return rgb;
 }
 
