@@ -432,37 +432,6 @@ namespace Client.Main.Objects.Player
         }
 
         // ───────────────────────────────── LOADING ─────────────────────────────────
-        private static Task<BMD> _newSoulMasterBody;
-
-        /// <summary>
-        /// Stylised rework: the Soul Master family wears one new full-body model, bound to the
-        /// original player skeleton, so every original animation still drives it. It takes the
-        /// armour slot; the other body parts are hidden.
-        /// </summary>
-        private void ApplyNewStyleBody()
-        {
-            if (CharacterClass is not (CharacterClassNumber.SoulMaster or CharacterClassNumber.GrandMaster)
-                || Armor == null)
-                return;
-
-            _newSoulMasterBody ??= BMDLoader.Instance.Prepare("NewModels/SoulMaster.bmd");
-            if (!_newSoulMasterBody.IsCompletedSuccessfully || _newSoulMasterBody.Result == null)
-                return;
-
-            var body = _newSoulMasterBody.Result;
-            if (Armor.Model != body)
-                Armor.Model = body;
-            // The painted texture already carries the look: no upgrade glow on top of it.
-            if (Armor.ItemLevel != 0) Armor.ItemLevel = 0;
-            if (Armor.IsExcellentItem) Armor.IsExcellentItem = false;
-            if (Armor.IsAncientItem) Armor.IsAncientItem = false;
-            if (Helm != null) Helm.Hidden = true;
-            if (HelmMask != null) HelmMask.Hidden = true;
-            if (Pants != null) Pants.Hidden = true;
-            if (Gloves != null) Gloves.Hidden = true;
-            if (Boots != null) Boots.Hidden = true;
-        }
-
         public override async Task Load()
         {
             Model = await BMDLoader.Instance.Prepare("Player/Player.bmd");
@@ -1693,9 +1662,6 @@ namespace Client.Main.Objects.Player
 
         public override void Update(GameTime gameTime)
         {
-            if (Constants.NEW_MODELS)
-                ApplyNewStyleBody();
-
             if (IsMainWalker)
             {
                 var scene = MuGame.Instance.ActiveScene as BaseScene;
