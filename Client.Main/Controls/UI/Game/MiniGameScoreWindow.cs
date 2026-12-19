@@ -46,6 +46,27 @@ namespace Client.Main.Controls.UI.Game
             _ownRank = ownRank;
             _entries.Clear();
             _entries.AddRange(entries);
+
+            if (UiThemeManager.CurrentId == UiThemeId.Original)
+            {
+                // Original interface: the ranking as lines of the game's own message window.
+                var text = new System.Text.StringBuilder(title);
+                if (ownRank > 0)
+                    text.Append("\n").Append("Your rank: ").Append(ownRank);
+                text.Append("\n");
+                for (int i = 0; i < _entries.Count && i < MaxRows; i++)
+                    text.Append("\n").Append(i + 1).Append(". ").Append(_entries[i].Name).Append("   ").Append(_entries[i].Score.ToString("N0"));
+                if (ownRank > 0 && ownRank <= _entries.Count)
+                {
+                    Entry own = _entries[ownRank - 1];
+                    text.Append("\n\n").Append("Exp: ").Append(own.Experience.ToString("N0"))
+                        .Append("   Zen: ").Append(own.Money.ToString("N0"));
+                }
+
+                RequestDialog.ShowInfo(text.ToString());
+                return;
+            }
+
             Show();
         }
 

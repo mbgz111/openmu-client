@@ -1,4 +1,5 @@
 ﻿using Client.Main.Controllers;
+using Client.Main.Controls.UI.Gfx;
 using Client.Main.Controls.UI.Ornate;
 using Client.Main.Helpers;
 using Client.Main.Models;
@@ -17,6 +18,13 @@ namespace Client.Main.Controls.UI.Game.Map
 
         private float _displayTimer;
         private string _text = string.Empty;
+
+        // The game's own name plate (Original interface): mcMapName of Data/Interface/GFx/MapName.
+        private OriginalPlate _original;
+        private static bool? _originalAvailable;
+
+        private static bool OriginalUsable =>
+            UiThemeManager.CurrentId == UiThemeId.Original && (_originalAvailable ??= GfxMovie.Exists("MapName"));
 
         public MapNameControl()
         {
@@ -48,12 +56,61 @@ namespace Client.Main.Controls.UI.Game.Map
             Alpha = _displayTimer <= HoldSeconds
                 ? 1f
                 : MathHelper.SmoothStep(1f, 0f, MathHelper.Clamp((_displayTimer - HoldSeconds) / FadeSeconds, 0f, 1f));
+
+            bool original = OriginalUsable;
+            if (original && _original == null)
+            {
+                _original = new OriginalPlate();
+                Controls.Add(_original);
+            }
+
+            if (_original != null)
+            {
+                _original.Visible = original && Alpha > 0.01f && _text.Length > 0;
+                _original.Opacity = Alpha;
+                _original.SetText("tfMapName.textField", _text);
+                // As on the stage of the file: in the middle, a little below the top edge.
+                _original.X = (UiScaler.VirtualSize.X - _original.DisplaySize.X) / 2;
+                _original.Y = (int)(OriginalPlate.StageTop * GfxMovie.InterfaceScale);
+            }
+        }
+
+        /// <summary>The plate with the name of the map; the lines for a disputed area and the guild that holds it stay empty.</summary>
+        private sealed class OriginalPlate : GfxWindowControl
+        {
+            public const float StageTop = 78f;
+
+            public OriginalPlate()
+                : base("MapName", "g_mcMapName.mcMapName", new Point(203, 170))
+            {
+                Solo = true;
+                Interactive = false;
+                Visible = false;
+                SetText("tfStrife.textField", string.Empty);
+                SetText("tfOccupyGuild.textField", string.Empty);
+            }
+
+            protected override void OnLoaded()
+            {
+                // The strip behind the guild line is an unnamed part below the plate.
+                foreach (GfxNode part in Window!.Children)
+                {
+                    if (part.Name == null && part.Y > 100f)
+                        part.Visible = false;
+                }
+            }
         }
 
         public override void Draw(GameTime gameTime)
         {
             if (Status != GameControlStatus.Ready || !Visible || Alpha <= 0.01f || _text.Length == 0)
                 return;
+
+            if (_original is { Visible: true, Ready: true })
+            {
+                _original.Draw(gameTime);
+                return;
+            }
 
             var sb = GraphicsManager.Instance.Sprite;
             using (new SpriteBatchScope(sb, SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp,

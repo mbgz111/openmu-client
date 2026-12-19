@@ -43,6 +43,7 @@ namespace Client.Main.Controls.UI.Game
         private int _timeState = TIME_STATE_NORMAL;
         private int _killedMonsters;
         private string _timeText = "00:00:00";
+        private readonly OriginalTimeCounter _originalCounter = new();
         internal string Objective { get; private set; }
 
         private BloodCastleTimeControl()
@@ -81,6 +82,15 @@ namespace Client.Main.Controls.UI.Game
                 BlendState.AlphaBlend,
                 GraphicsManager.GetQualityLinearSamplerState(),
                 transform: UiScaler.SpriteTransform);
+
+            // With the Original interface the time left stands in the game's own counter, in its own corner.
+            if (OriginalTimeCounter.Usable)
+            {
+                string title = _chaosCastleMode ? $"Remaining: {_killedMonsters}"
+                    : string.IsNullOrEmpty(Objective) ? "Remaining Time" : Objective;
+                _originalCounter.Draw(sb, OriginalTimeCounter.Place, Alpha, title, _remainingTimeSeconds);
+                return;
+            }
 
             var rect = DisplayRectangle;
 

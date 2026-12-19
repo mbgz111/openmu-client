@@ -239,6 +239,8 @@ namespace Client.Main.Controls.UI.Game
         public override void Draw(GameTime gameTime)
         {
             if (!Visible || Status != GameControlStatus.Ready || Mode == InstancedEventMode.None) return;
+            // Original interface: the Illusion Temple has a panel of its own in the files of the game.
+            if (Mode == InstancedEventMode.IllusionTemple && Hud.OriginalIllusionTempleInfo.Usable) return;
 
             var sb = GraphicsManager.Instance.Sprite;
             var pixel = GraphicsManager.Instance.Pixel;
@@ -252,6 +254,13 @@ namespace Client.Main.Controls.UI.Game
                 transform: UiScaler.SpriteTransform);
 
             var rect = DisplayRectangle;
+            bool original = UiThemeManager.CurrentId == UiThemeId.Original && Gfx.GfxTooltip.Ready;
+            if (original)
+            {
+                DrawOriginal(sb, pixel, rect);
+                return;
+            }
+
             sb.Draw(pixel, rect, ModernHudTheme.BgDark);
             UiDrawHelper.DrawBorder(sb, rect, ModernHudTheme.BorderOuter);
             sb.Draw(pixel, new Rectangle(rect.X + 1, rect.Y + 1, rect.Width - 2, 1), ModernHudTheme.BorderInner * 0.5f);
@@ -266,6 +275,41 @@ namespace Client.Main.Controls.UI.Game
             if (Mode == InstancedEventMode.Doppelganger)
             {
                 DrawDoppelgangerBar(sb, pixel, new Rectangle(rect.X + 12, (int)y + 6, rect.Width - 24, BarHeight));
+            }
+        }
+
+        /// <summary>
+        /// Original interface: the text box of the game with the lines in the letters and colours of the game
+        /// (the files of the game have no panel for these events).
+        /// </summary>
+        private void DrawOriginal(SpriteBatch sb, Texture2D pixel, Rectangle rect)
+        {
+            const int width = 190, pitch = 14;
+            const float size = 12f * Gfx.GfxMovie.InterfaceScale * 0.86f;
+            var lines = BuildLines();
+            bool bar = Mode == InstancedEventMode.Doppelganger;
+            var box = new Rectangle(rect.Right - width, rect.Y, width, 14 + lines.Count * pitch + (bar ? 18 : 0));
+            Gfx.GfxTooltip.DrawFrame(sb, box);
+
+            float y = box.Y + 8;
+            for (int i = 0; i < lines.Count; i++, y += pitch)
+            {
+                var (text, color) = lines[i];
+                if (text.Length == 0) continue;
+                if (i == 0)
+                {
+                    // The heading as a title of the game: gold, not in capitals.
+                    text = System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(text.ToLowerInvariant());
+                    color = new Color(255, 192, 0);
+                }
+
+                Vector2 measured = Ornate.OrnateDraw.Measure(text, size);
+                Ornate.OrnateDraw.Text(sb, text, UiScaler.SnapToPixel(new Vector2(box.X + (box.Width - measured.X) / 2f, y)), size, color);
+            }
+
+            if (bar)
+            {
+                DrawDoppelgangerBar(sb, pixel, new Rectangle(box.X + 12, (int)y + 4, box.Width - 24, 5));
             }
         }
 

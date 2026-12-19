@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 
 namespace Client.Main.Controls.UI
 {
-    public class ChatInputBoxControl : UIControl, IUiTexturePreloadable
+    public partial class ChatInputBoxControl : UIControl, IUiTexturePreloadable
     {
         // Fields
         private const int CHATBOX_WIDTH = 281;
@@ -141,6 +141,7 @@ namespace Client.Main.Controls.UI
         public override async Task Load()
         {
             ApplyThemeLayout();
+            CreateOriginalBar();
             // 1. Background
             _background = new TextureControl
             {
@@ -282,6 +283,20 @@ namespace Client.Main.Controls.UI
 
         private void ApplyThemeLayout()
         {
+            if (IsOriginal)
+            {
+                ApplyOriginalLayout();
+                return;
+            }
+
+            if (_originalMenu != null)
+                _originalMenu.Visible = _originalInput.Visible = false;
+            if (_chatInput != null)
+            {
+                _chatInput.BackgroundColor = Color.Black * 0.1f;
+                _whisperIdInput.BackgroundColor = Color.Black * 0.1f;
+            }
+
             Point size = IsSeason6
                 ? UiThemeManager.Current.Metrics.ChatInputSize
                 : new Point(CHATBOX_WIDTH, CHATBOX_HEIGHT);
@@ -749,6 +764,12 @@ namespace Client.Main.Controls.UI
             _transparencyButton.Visible = showFrameButtons;
 
             _whisperIdInput.Visible = _isWhisperSendMode;
+
+            if (IsOriginal)
+            {
+                HideClassicParts();
+                UpdateOriginalStates();
+            }
         }
 
         // Helper to get all buttons for visibility toggling.
@@ -773,6 +794,12 @@ namespace Client.Main.Controls.UI
         {
             if (!Visible)
                 return;
+
+            if (IsOriginal)
+            {
+                DrawOriginal(gameTime);
+                return;
+            }
 
             if (IsSeason6)
             {

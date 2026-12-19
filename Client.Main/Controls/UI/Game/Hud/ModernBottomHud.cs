@@ -117,7 +117,7 @@ namespace Client.Main.Controls.UI.Game.Hud
         public int ActiveSet => _activeSet;
         public int VisibleSkillCount => SetSlotCounts[Math.Clamp(_activeSet, 0, SetSlotCounts.Length - 1)];
         public IReadOnlyList<SkillEntryState?> HotbarSkills => _hotbarSkills;
-        public bool IsModernRenderer => UiThemeManager.CurrentId == UiThemeId.Modern;
+        public bool IsModernRenderer => UiThemeManager.CurrentId != UiThemeId.Classic;
 
         public ModernBottomHud(CharacterState state, SkillSelectionPanel skillPanel)
         {
@@ -159,6 +159,7 @@ namespace Client.Main.Controls.UI.Game.Hud
         public override void Update(GameTime gameTime)
         {
             base.Update(gameTime);
+            EnsureOriginalMovie();
             RefreshLayout();
 
             if (_lastDarkRavenEquipped != _state.IsDarkRavenEquipped)
@@ -190,6 +191,8 @@ namespace Client.Main.Controls.UI.Game.Hud
                 EnsureConsumableCandidates();
                 HandleKeyboard();
                 HandleMouseHover();
+                if (IsOriginalRenderer)
+                    UpdateOriginal();
                 HandlePotionPickerClick();
                 EnsurePotionIconsCached();
             }
@@ -225,11 +228,16 @@ namespace Client.Main.Controls.UI.Game.Hud
                 if (pixel == null)
                     return;
 
-                DrawFrame(spriteBatch);
+                if (IsOriginalRenderer)
+                    DrawOriginal(spriteBatch);
+                else
+                    DrawFrame(spriteBatch);
                 DrawCompanionLifeBars(spriteBatch, pixel);
 
                 if (_potionPickerOpen)
                     DrawPotionPicker(spriteBatch, pixel);
+                else if (IsOriginalRenderer)
+                    DrawOriginalSkillTip(spriteBatch);
             }
             finally
             {
@@ -245,6 +253,9 @@ namespace Client.Main.Controls.UI.Game.Hud
 
             // If picker is open, clicks are handled in HandlePotionPickerClick (Update)
             if (_potionPickerOpen)
+                return true;
+
+            if (IsOriginalRenderer && OnOriginalClick(new Point(mousePos.X, mousePos.Y)))
                 return true;
 
             for (int i = 0; i < _slotRects.Length; i++)
@@ -274,7 +285,7 @@ namespace Client.Main.Controls.UI.Game.Hud
                 }
             }
 
-            if (IsOverFrame(new Point(mousePos.X, mousePos.Y)))
+            if (IsOriginalRenderer ? IsOverOriginalFrame(new Point(mousePos.X, mousePos.Y)) : IsOverFrame(new Point(mousePos.X, mousePos.Y)))
                 return true;
 
             return false;
@@ -395,7 +406,7 @@ namespace Client.Main.Controls.UI.Game.Hud
             {
                 if (_potionPickerItemRects[i].Contains(mouse.X, mouse.Y))
                 {
-                    if (i < _potionCandidates.Count && _potionPickerSlot >= 0 && _potionPickerSlot < PotionSlotCount)
+                    if (i < _potionCandidates.Count && _potionPickerSlot >= 0 && _potionPickerSlot < ItemSlotLimit)
                     {
                         var candidate = _potionCandidates[i];
                         _potionAssignments[_potionPickerSlot] = (candidate.Group, candidate.Id);
@@ -417,7 +428,7 @@ namespace Client.Main.Controls.UI.Game.Hud
         private void EnsurePotionIconsCached()
         {
             // Pre-generate BMD previews (outside SpriteBatch scope) using fixed cache size
-            for (int i = 0; i < PotionSlotCount; i++)
+            for (int i = 0; i < ItemSlotLimit; i++)
             {
                 var assignment = _potionAssignments[i];
                 if (assignment == null) continue;
@@ -855,10 +866,16 @@ namespace Client.Main.Controls.UI.Game.Hud
             }
         }
 
+        /// <summary>
+        /// Companions whose life is shown (mount or guardian, Dark Raven), for the list of the Original interface.
+        /// </summary>
+        internal static readonly List<(string Name, int Current, int Maximum)> CompanionLives = new();
+
         private void RefreshCompanionLifeInfos()
         {
             _companionInfos[0] = null;
             _companionInfos[1] = null;
+            CompanionLives.Clear();
 
             int writeIndex = 0;
 
@@ -871,6 +888,10 @@ namespace Client.Main.Controls.UI.Game.Hud
             {
                 _companionInfos[writeIndex] = raven;
             }
+
+            foreach (CompanionLifeInfo? info in _companionInfos)
+                if (info is { } shown)
+                    CompanionLives.Add((shown.Name, shown.Current, shown.Maximum));
         }
 
         private bool TryGetHelperLifeInfo(out CompanionLifeInfo info)
@@ -973,6 +994,10 @@ namespace Client.Main.Controls.UI.Game.Hud
 
         private void DrawCompanionLifeBars(SpriteBatch sb, Texture2D pixel)
         {
+            // The Original interface has its own list of companions.
+            if (OriginalPetFrame.Usable)
+                return;
+
             if (_font == null)
             {
                 return;
@@ -1191,7 +1216,7 @@ namespace Client.Main.Controls.UI.Game.Hud
 
         private void LayoutPotionPicker()
         {
-            if (_potionPickerSlot < 0 || _potionPickerSlot >= _slotRects.Length || _potionCandidates.Count == 0)
+            if (_potionPickerSlot < 0 || _potionPickerSlot >= ItemSlotLimit || _potionCandidates.Count == 0)
                 return;
 
             int itemH = 28;
@@ -1200,7 +1225,7 @@ namespace Client.Main.Controls.UI.Game.Hud
             int pickerW = 180;
             int pickerH = padY * 2 + _potionCandidates.Count * itemH;
 
-            var slotRect = _slotRects[_potionPickerSlot];
+            var slotRect = ItemSlotRect(_potionPickerSlot);
             int pickerX = slotRect.X + (slotRect.Width - pickerW) / 2;
             int pickerY = slotRect.Y - pickerH - 4;
 
@@ -1223,6 +1248,12 @@ namespace Client.Main.Controls.UI.Game.Hud
         {
             if (_potionCandidates.Count == 0)
                 return;
+
+            if (IsOriginalRenderer && Gfx.GfxTooltip.Ready)
+            {
+                DrawOriginalPotionPicker(sb, pixel);
+                return;
+            }
 
             // Background
             sb.Draw(pixel, _potionPickerRect, ModernHudTheme.BorderOuter);
@@ -1353,7 +1384,7 @@ namespace Client.Main.Controls.UI.Game.Hud
 
         private void ConsumePotionInSlot(int slotIndex)
         {
-            if (slotIndex < 0 || slotIndex >= PotionSlotCount)
+            if (slotIndex < 0 || slotIndex >= ItemSlotLimit)
                 return;
 
             var assignment = _potionAssignments[slotIndex];

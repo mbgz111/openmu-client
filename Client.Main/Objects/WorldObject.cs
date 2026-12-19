@@ -408,9 +408,15 @@ namespace Client.Main.Objects
             if (string.IsNullOrEmpty(name))
                 return;
 
+            int gensMark = -1;
             if (this is Player.PlayerObject player &&
                 MuGame.Network?.GetGensManager().TryGetPlayerGens(player.NetworkId, out var gens, out uint rank) == true)
-                name = rank == 0 ? $"{name} [{gens}]" : $"{name} [{gens} {rank}]";
+            {
+                // Original interface: the mark of the gens and rank beside the name, as the game's name plate has it.
+                gensMark = Client.Main.Controls.UI.Gfx.GfxOverhead.Ready ? Client.Main.Controls.UI.Gfx.GfxOverhead.GensMarkFrame((int)gens, rank) : -1;
+                if (gensMark < 0)
+                    name = rank == 0 ? $"{name} [{gens}]" : $"{name} [{gens} {rank}]";
+            }
 
             Vector3 anchor = new((BoundingBoxWorld.Min.X + BoundingBoxWorld.Max.X) * 0.5f,
                 (BoundingBoxWorld.Min.Y + BoundingBoxWorld.Max.Y) * 0.5f,
@@ -426,7 +432,7 @@ namespace Client.Main.Objects
                 return;
 
             // Drawn with the interface at the window's resolution (sharp, same size at every render scale).
-            OverheadNameplateRenderer.EnqueueHoverLabel(screen, name, Constants.RENDER_SCALE);
+            OverheadNameplateRenderer.EnqueueHoverLabel(screen, name, Constants.RENDER_SCALE, gensMark);
         }
 
         public void BringToFront()

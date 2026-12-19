@@ -6,6 +6,7 @@ using Client.Main.Controllers;
 using Client.Main.Controls.UI.Common;
 using Client.Main.Controls.UI.Game.Common;
 using Client.Main.Controls.UI.Game.Inventory;
+using Client.Main.Controls.UI.Gfx;
 using Client.Main.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -28,12 +29,157 @@ namespace Client.Main.Controls.UI.Game.Friends
         private Point _dragOffset;
         private bool _closeHovered;
 
+        // Original interface: the small window of Data/Interface/GFx/FriendWindow with the content of the window in it.
+        private const string OriginalMovie = "FriendWindow";
+        private static readonly Point OriginalStage = new(425, 278);
+        private static readonly Rectangle OriginalTitleBar = new(12, 12, 355, 25);
+        private static bool? _originalAvailable;
+        private readonly List<(TextFieldControl Field, int X, int Y, int Width, TextFieldSkin Skin)> _customFields = new();
+        private readonly Point _customSize;
+        private OriginalFrame? _frame;
+
+        /// <summary>Colours of the texts the windows write into the game's own frame.</summary>
+        protected static readonly Color OriginalGold = new(255, 192, 0);
+        protected static readonly Color OriginalText = new(171, 171, 171);
+
+        /// <summary>Size of the texts of the file (12 stage pixels) on screen, as the game's own windows draw them.</summary>
+        protected const float OriginalTextSize = 12f * GfxMovie.InterfaceScale * 0.86f;
+
+        private const float GameChromeTextScale = 0.78f;
+
         protected MessengerWindowBase(int width, int height)
         {
             AutoViewSize = false;
             Interactive = true;
-            ControlSize = ViewSize = new Point(width, height);
+            _customSize = new Point(width, height);
+            ControlSize = ViewSize = _customSize;
             Visible = false;
+        }
+
+        /// <summary>True while the window is drawn with the game's own frame.</summary>
+        protected bool Original { get; private set; }
+
+        /// <summary>True from <see cref="Show"/> to <see cref="Hide"/>, also while the window is minimized.</summary>
+        public bool IsOpen { get; private set; }
+
+        /// <summary>Name the content of the window is exported under in the file ("Content_Send"); null has no original look.</summary>
+        protected virtual string? OriginalContent => null;
+
+        /// <summary>Adds the buttons of the content ("content.btnSend") to the game's own frame; called once.</summary>
+        protected virtual void BuildOriginal(GfxWindowControl frame) { }
+
+        /// <summary>Places the text fields for the look in use; the base has already put them back where they were added.</summary>
+        protected virtual void LayoutFields(bool original) { }
+
+        /// <summary>Per-frame state with the game's own frame (in place of <see cref="UpdateContent"/>).</summary>
+        protected virtual void UpdateOriginal(GameTime gameTime, bool mouseInside, int wheel) { }
+
+        /// <summary>Texts of the window over the game's own frame, drawn above the text fields.</summary>
+        protected virtual void DrawOriginal(SpriteBatch sb, GameTime gameTime) { }
+
+        /// <summary>False for a field that only collects the keys and is drawn by the window itself.</summary>
+        protected virtual bool DrawsField(TextFieldControl field) => true;
+
+        /// <summary>A box of the stage of the file on screen.</summary>
+        protected Rectangle OriginalBox(Rectangle stage)
+        {
+            Rectangle units = GfxTextInput.ToUnits(stage);
+            return new Rectangle(DisplayRectangle.X + units.X, DisplayRectangle.Y + units.Y, units.Width, units.Height);
+        }
+
+        /// <summary>Writes a line at a place of the stage of the file, in the font of the game's own windows.</summary>
+        protected void DrawOriginalText(SpriteBatch sb, string? text, float stageX, float stageY, Color color)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+            var position = new Vector2(DisplayRectangle.X + stageX * GfxMovie.InterfaceScale, DisplayRectangle.Y + stageY * GfxMovie.InterfaceScale);
+            PlayerShopUi.DrawText(sb, text, position, color, OriginalTextSize, Alpha);
+        }
+
+        private bool OriginalUsable =>
+            OriginalContent != null && UiThemeManager.CurrentId == UiThemeId.Original
+            && (_originalAvailable ??= GfxMovie.Exists(OriginalMovie));
+
+        private void ApplyLook()
+        {
+            bool original = OriginalUsable;
+            if (original && _frame == null)
+            {
+                _frame = new OriginalFrame(this, OriginalContent!);
+                BuildOriginal(_frame);
+                Controls.Add(_frame);
+            }
+
+            Original = original;
+            if (_frame != null)
+                _frame.Visible = original;
+
+            if (original)
+            {
+                Rectangle size = GfxTextInput.ToUnits(new Rectangle(0, 0, OriginalStage.X, OriginalStage.Y));
+                ControlSize = ViewSize = new Point(size.Width, size.Height);
+            }
+            else
+            {
+                ControlSize = ViewSize = _customSize;
+                foreach ((TextFieldControl field, int x, int y, int width, TextFieldSkin skin) in _customFields)
+                {
+                    field.X = x;
+                    field.Y = y;
+                    field.ViewSize = new Point(width, 24);
+                    field.Skin = skin;
+                    field.FontSize = 12f;
+                    field.TextColor = ModernHudTheme.TextWhite;
+                    field.BackgroundColor = ModernHudTheme.SlotBg;
+                    field.BorderColor = ModernHudTheme.BorderInner;
+                    field.BorderThickness = 1;
+                }
+            }
+
+            LayoutFields(original);
+        }
+
+        /// <summary>Hides the window without closing it; the list of windows of the friend window brings it back.</summary>
+        public void Minimize()
+        {
+            BlurField();
+            _isDragging = false;
+            Visible = false;
+        }
+
+        /// <summary>Shows a minimized window again.</summary>
+        public void Restore()
+        {
+            Visible = true;
+            BringToFront();
+        }
+
+        private sealed class OriginalFrame : GfxWindowControl
+        {
+            private readonly string _content;
+
+            public OriginalFrame(MessengerWindowBase owner, string content)
+                : base(OriginalMovie, "g_mcFriendWindow.mcTalkWindow", OriginalStage)
+            {
+                _content = content;
+                Solo = true;
+                Hide("resizeBtn");
+                AddButton("closeBtn", null, owner.Hide);
+                AddButton("minimumBtn", null, owner.Minimize);
+            }
+
+            protected override void OnLoaded()
+            {
+                if (Window == null || Movie?.Attach(Window, _content, "content", 0f, 0f) is not { } content)
+                    return;
+
+                // The scroll bars and labels of the file are stretched by its scripts; the window writes its texts itself.
+                foreach (GfxNode child in content.Children)
+                {
+                    if (child.Name is "_sb" or "tfSubTitle" or "tfReceiveName" or "txtTitle")
+                        child.Visible = false;
+                }
+            }
         }
 
         protected int WindowWidth => ViewSize.X;
@@ -49,6 +195,9 @@ namespace Client.Main.Controls.UI.Game.Friends
 
         public virtual void Show()
         {
+            if (!IsOpen || Original != OriginalUsable)
+                ApplyLook();
+            IsOpen = true;
             Visible = true;
             BringToFront();
         }
@@ -57,10 +206,11 @@ namespace Client.Main.Controls.UI.Game.Friends
         {
             BlurField();
             _isDragging = false;
+            IsOpen = false;
             Visible = false;
         }
 
-        public void Toggle()
+        public virtual void Toggle()
         {
             if (Visible) Hide();
             else Show();
@@ -83,6 +233,7 @@ namespace Client.Main.Controls.UI.Game.Friends
             field.BorderColor = ModernHudTheme.BorderInner;
             field.BorderThickness = 1;
             field.ValueChanged += (_, _) => LimitLength(field, maxLength);
+            _customFields.Add((field, x, y, width, field.Skin));
             _fields.Add(field);
             Controls.Add(field);
             return field;
@@ -151,8 +302,11 @@ namespace Client.Main.Controls.UI.Game.Friends
             LeftPressed = leftDown && previous.LeftButton == ButtonState.Released;
             RightPressed = mouse.RightButton == ButtonState.Pressed && previous.RightButton == ButtonState.Released;
 
-            foreach (var field in _fields)
-                field.BorderColor = _focusedField == field ? ModernHudTheme.AccentBright : ModernHudTheme.BorderInner;
+            if (!Original)
+            {
+                foreach (var field in _fields)
+                    field.BorderColor = _focusedField == field ? ModernHudTheme.AccentBright : ModernHudTheme.BorderInner;
+            }
 
             if (_isDragging)
             {
@@ -161,11 +315,14 @@ namespace Client.Main.Controls.UI.Game.Friends
                 return;
             }
 
-            _closeHovered = Translate(CloseLocal).Contains(MousePosition);
+            _closeHovered = !Original && Translate(CloseLocal).Contains(MousePosition);
             bool inside = DisplayRectangle.Contains(MousePosition);
             int wheel = inside ? mouse.ScrollWheelValue - previous.ScrollWheelValue : 0;
 
-            UpdateContent(gameTime, inside, wheel);
+            if (Original)
+                UpdateOriginal(gameTime, inside, wheel);
+            else
+                UpdateContent(gameTime, inside, wheel);
 
             if (!inside || (!LeftPressed && !RightPressed)) return;
             Scene?.SetMouseInputConsumed();
@@ -181,10 +338,11 @@ namespace Client.Main.Controls.UI.Game.Friends
             }
 
             if (_closeHovered) { Hide(); return; }
-            if (HandleClick()) return;
+            if (!Original && HandleClick()) return;
             BlurField();
 
-            if (Translate(new Rectangle(0, 0, WindowWidth, HeaderHeight)).Contains(MousePosition))
+            Rectangle header = Original ? OriginalBox(OriginalTitleBar) : Translate(new Rectangle(0, 0, WindowWidth, HeaderHeight));
+            if (header.Contains(MousePosition))
             {
                 _isDragging = true;
                 _dragOffset = new Point(MousePosition.X - X, MousePosition.Y - Y);
@@ -206,16 +364,42 @@ namespace Client.Main.Controls.UI.Game.Friends
             var sb = GraphicsManager.Instance.Sprite;
             if (sb == null || GraphicsManager.Instance.Pixel == null) return;
 
+            if (Original && _frame != null)
+            {
+                _frame.Draw(gameTime);
+                foreach (var field in _fields)
+                {
+                    if (field.Visible && DrawsField(field))
+                        field.Draw(gameTime);
+                }
+
+                var texts = PlayerShopUi.BeginUiBatch();
+                try
+                {
+                    DrawOriginal(sb, gameTime);
+                }
+                finally
+                {
+                    texts?.Dispose();
+                }
+
+                return;
+            }
+
             var scope = PlayerShopUi.BeginUiBatch();
             try
             {
                 PlayerShopUi.DrawWindow(sb, DisplayRectangle, Alpha);
                 PlayerShopUi.DrawHeader(sb, Translate(new Rectangle(0, 0, WindowWidth, HeaderHeight)), Title, Subtitle, Alpha);
                 PlayerShopUi.DrawCloseButton(sb, Translate(CloseLocal), _closeHovered, Alpha);
+
+                // Inside the frame of the game the words have the size of the game's own windows.
+                PlayerShopUi.TextScale = PlayerShopUi.GameChrome ? GameChromeTextScale : 1f;
                 DrawContent(sb, gameTime);
             }
             finally
             {
+                PlayerShopUi.TextScale = 1f;
                 scope?.Dispose();
             }
 
@@ -224,10 +408,12 @@ namespace Client.Main.Controls.UI.Game.Friends
             var overlay = PlayerShopUi.BeginUiBatch();
             try
             {
+                PlayerShopUi.TextScale = PlayerShopUi.GameChrome ? GameChromeTextScale : 1f;
                 DrawOverlay(sb, gameTime);
             }
             finally
             {
+                PlayerShopUi.TextScale = 1f;
                 overlay?.Dispose();
             }
         }

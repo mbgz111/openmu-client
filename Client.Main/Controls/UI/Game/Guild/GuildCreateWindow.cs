@@ -73,6 +73,23 @@ namespace Client.Main.Controls.UI.Game.Guild
             _name.ValueChanged += (_, _) => SanitizeName();
             _name.EnterKeyPressed += (_, _) => MuGame.ScheduleOnMainThread(Create);
             Controls.Add(_name);
+
+            OriginalWindow = new OriginalGuildCreateWindow();
+        }
+
+        /// <summary>The game's own window, shown in place of this one with the Original interface.</summary>
+        internal OriginalGuildCreateWindow OriginalWindow { get; }
+
+        /// <summary>
+        /// The guild master NPC was spoken to (0x54). True when the game's own window shows its page;
+        /// otherwise the caller asks with a plain dialog.
+        /// </summary>
+        internal bool ShowMasterDialog()
+        {
+            if (!OriginalGuildCreateWindow.Usable)
+                return false;
+            OriginalWindow.ShowMasterDialog();
+            return true;
         }
 
         public override void Dispose()
@@ -85,6 +102,12 @@ namespace Client.Main.Controls.UI.Game.Guild
 
         public void Show()
         {
+            if (OriginalGuildCreateWindow.Usable)
+            {
+                OriginalWindow.ShowEditor();
+                return;
+            }
+
             _name.Value = string.Empty;
             Array.Clear(_mark);
             _previewDirty = true;
@@ -98,6 +121,7 @@ namespace Client.Main.Controls.UI.Game.Guild
         /// <summary>Closes the window without notifying the server.</summary>
         public void Hide()
         {
+            OriginalWindow.Hide();
             BlurName();
             _isDragging = false;
             Visible = false;
@@ -106,6 +130,7 @@ namespace Client.Main.Controls.UI.Game.Guild
         /// <summary>Cancels the creation like the original Cancel button (0x57).</summary>
         public void Cancel()
         {
+            OriginalWindow.Cancel();
             if (!Visible) return;
             Hide();
             var service = MuGame.Network?.GetCharacterService();
@@ -114,6 +139,7 @@ namespace Client.Main.Controls.UI.Game.Guild
 
         public void OnCreationResult(bool success)
         {
+            OriginalWindow.OnCreationResult(success);
             _waiting = false;
             if (success) Hide();
         }

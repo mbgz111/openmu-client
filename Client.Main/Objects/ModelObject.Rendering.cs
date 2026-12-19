@@ -1191,7 +1191,7 @@ namespace Client.Main.Objects
             // Same body lighting inputs as the DynamicLighting shader used for the rest of the model.
             bool worldAllowsSun = World is WorldControl wc ? wc.IsSunWorld : true;
             bool sunEnabled = Constants.SUN_ENABLED && worldAllowsSun && UseSunLight && !HasWalkerAncestor();
-            bindings.AmbientLight?.SetValue(_ambientLightVector * SunCycleManager.AmbientMultiplier);
+            bindings.AmbientLight?.SetValue(_ambientLightVector * SunCycleManager.AmbientColor);
             bindings.SunColor?.SetValue(_sunColor);
             bindings.SunStrength?.SetValue(sunEnabled ? SunCycleManager.GetEffectiveSunStrength() : 0f);
             bindings.RimStrength?.SetValue(ResolveRimStrength());

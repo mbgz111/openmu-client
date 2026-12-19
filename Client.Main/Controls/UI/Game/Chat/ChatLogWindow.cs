@@ -5,6 +5,7 @@ using Client.Main.Content;
 using Client.Main.Controllers;
 using Client.Main.Controls.UI.Common;
 using Client.Main.Controls.UI.Game.Common;
+using Client.Main.Controls.UI.Game.Inventory;
 using Client.Main.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -12,7 +13,7 @@ using Microsoft.Xna.Framework.Input;
 
 namespace Client.Main.Controls.UI
 {
-    public class ChatLogWindow : UIControl, IUiTexturePreloadable
+    public partial class ChatLogWindow : UIControl, IUiTexturePreloadable
     {
         public const int CHATLOG_WIDTH = 281;
         private const int MAX_TOTAL_MESSAGES = 200;
@@ -105,7 +106,7 @@ namespace Client.Main.Controls.UI
             _backgroundAlpha = DEFAULT_BACK_ALPHA;
             // Classic is click-through until its frame is explicitly opened. Modern keeps
             // its existing message interaction behavior when the frame is hidden.
-            Interactive = !IsSeason6;
+            Interactive = IsOriginal ? _showFrame : !IsSeason6;
 
             UpdateLayout(); // Initial layout calculation
         }
@@ -114,7 +115,7 @@ namespace Client.Main.Controls.UI
         {
             base.OnThemeChanged(e);
             UpdateLayout();
-            Interactive = !IsSeason6 || _showFrame;
+            Interactive = IsOriginal ? _showFrame : !IsSeason6 || _showFrame;
         }
 
         public IEnumerable<string> GetPreloadTexturePaths() => s_chatLogTexturePaths;
@@ -156,7 +157,7 @@ namespace Client.Main.Controls.UI
             if (string.IsNullOrEmpty(text) && string.IsNullOrEmpty(senderId)) return;
             if (!_messages.ContainsKey(type)) return; // Ignore unknown types
 
-            if (type == MessageType.Whisper)
+            if (type == MessageType.Whisper && Client.Main.Controls.UI.Game.OriginalOptionsWindow.WhisperSound)
             {
                 SoundController.Instance.PlayBuffer("Sound/iWhisper.wav");
             }
@@ -252,7 +253,7 @@ namespace Client.Main.Controls.UI
         /// </summary>
         public void ShowFrame(bool show)
         {
-            Interactive = !IsSeason6 || show;
+            Interactive = IsOriginal ? show : !IsSeason6 || show;
 
             if (_showFrame != show)
             {
@@ -340,6 +341,12 @@ namespace Client.Main.Controls.UI
 
             base.Update(gameTime); // Updates IsMouseOver among other things
 
+            if (IsOriginal)
+            {
+                UpdateOriginal();
+                return;
+            }
+
             var mouse = MuGame.Instance.UiMouseState;
             var prevMouse = MuGame.Instance.PrevUiMouseState;
 
@@ -392,6 +399,12 @@ namespace Client.Main.Controls.UI
         {
             if (Status != GameControlStatus.Ready || !Visible || _font == null)
                 return;
+
+            if (IsOriginal)
+            {
+                DrawOriginal(gameTime);
+                return;
+            }
 
             if (IsSeason6)
             {
@@ -487,6 +500,9 @@ namespace Client.Main.Controls.UI
 
         private float CalculateClientWidth()
         {
+            if (IsOriginal)
+                return OriginalClientWidth;
+
             float clientWidth = Width - (WND_LEFT_RIGHT_EDGE * 2);
             if (_showFrame)
             {
@@ -631,6 +647,12 @@ namespace Client.Main.Controls.UI
 
         private void UpdateLayout()
         {
+            if (IsOriginal)
+            {
+                UpdateOriginalLayout();
+                return;
+            }
+
             if (IsSeason6)
             {
                 Width = UiThemeManager.Current.Metrics.ChatLogSize.X;
@@ -811,6 +833,9 @@ namespace Client.Main.Controls.UI
             }
         }
 
+        private float MeasureWidth(string text) =>
+            IsOriginal ? PlayerShopUi.Measure(text, OriginalTextSize).X : _font.MeasureString(text).X * _fontScale;
+
         private List<ChatMessage> SplitText(string senderId, string text, MessageType type)
         {
             var lines = new List<ChatMessage>();
@@ -834,7 +859,7 @@ namespace Client.Main.Controls.UI
                 if (!string.IsNullOrEmpty(currentSenderId))
                 {
                     prefix = $"{currentSenderId} : ";
-                    prefixWidth = _font.MeasureString(prefix).X * _fontScale;
+                    prefixWidth = MeasureWidth(prefix);
                 }
 
                 float availableWidth = maxLineWidth - prefixWidth;
@@ -850,9 +875,7 @@ namespace Client.Main.Controls.UI
                     break;
                 }
 
-                Vector2 measuredSize = _font.MeasureString(remainingText) * _fontScale;
-
-                if (measuredSize.X <= availableWidth)
+                if (MeasureWidth(remainingText) <= availableWidth)
                 {
                     // Whole text fits
                     lineContent = remainingText;
@@ -865,7 +888,7 @@ namespace Client.Main.Controls.UI
                     for (int i = remainingText.Length - 1; i >= 0; i--)
                     {
                         string sub = remainingText.Substring(0, i + 1);
-                        if (_font.MeasureString(sub).X * _fontScale <= availableWidth)
+                        if (MeasureWidth(sub) <= availableWidth)
                         {
                             int lastSpace = sub.LastIndexOf(' ');
                             // Prefer splitting at space if it's not too far back
@@ -879,7 +902,7 @@ namespace Client.Main.Controls.UI
                         // Find last character that fits
                         for (int k = 1; k < remainingText.Length; k++)
                         {
-                            if (_font.MeasureString(remainingText.Substring(0, k)).X * _fontScale > availableWidth)
+                            if (MeasureWidth(remainingText.Substring(0, k)) > availableWidth)
                             {
                                 splitIndex = k - 1;
                                 break;

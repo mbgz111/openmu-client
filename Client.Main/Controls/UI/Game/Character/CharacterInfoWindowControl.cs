@@ -17,13 +17,15 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Client.Main.Helpers;
 
+using Client.Main.Controls.UI.Gfx;
+
 namespace Client.Main.Controls.UI.Game.Character
 {
     public partial class CharacterInfoWindowControl : UIControl, IUiTexturePreloadable
     {
-        private static int WINDOW_WIDTH => UiThemeManager.CurrentId == UiThemeId.Season6
+        private static int WINDOW_WIDTH => IsOriginal ? OriginalWidth : UiThemeManager.CurrentId == UiThemeId.Season6
             ? UiThemeManager.Current.Metrics.CharacterWindowSize.X : OrnateWidth;
-        private static int WINDOW_HEIGHT => UiThemeManager.CurrentId == UiThemeId.Season6
+        private static int WINDOW_HEIGHT => IsOriginal ? OriginalHeight : UiThemeManager.CurrentId == UiThemeId.Season6
             ? UiThemeManager.Current.Metrics.CharacterWindowSize.Y : 520;
         private const int STAT_BOX_WIDTH = 170;
         private const int BTN_STAT_COUNT = 5;
@@ -183,7 +185,7 @@ namespace Client.Main.Controls.UI.Game.Character
             AutoViewSize = false;
             // Drawn at this fraction of the layout: the Season 6 layout scales its own rects by Scale, the ornate
             // one is drawn under UiScaler.PushLocalScale and hit-tests in layout units (OrnateToLayout).
-            Scale = 0.85f;
+            Scale = IsOriginal ? GfxMovie.InterfaceScale : 0.85f;
             Interactive = true;
             Visible = false;
 
@@ -669,6 +671,7 @@ namespace Client.Main.Controls.UI.Game.Character
 
         public override void Update(GameTime gameTime)
         {
+            EnsureOriginalMovie();
             if (!Visible)
             {
                 return;
@@ -690,6 +693,12 @@ namespace Client.Main.Controls.UI.Game.Character
 
         private void HandleButtonInput()
         {
+            if (IsOriginal)
+            {
+                HandleOriginalInput();
+                return;
+            }
+
             if (!IsSeason6)
             {
                 HandleOrnateInput();
@@ -772,6 +781,12 @@ namespace Client.Main.Controls.UI.Game.Character
 
             try
             {
+                if (IsOriginal)
+                {
+                    DrawOriginal(spriteBatch);
+                    return;
+                }
+
                 if (!IsSeason6)
                 {
                     using (UiScaler.PushLocalScale(DisplayRectangle.Location.ToVector2(), Scale))
@@ -1147,7 +1162,10 @@ namespace Client.Main.Controls.UI.Game.Character
                 _masterButton.Enabled = masterActive;
             }
 
-            BuildOrnate(snapshot);
+            if (IsOriginal)
+                BuildOriginal(snapshot);
+            else
+                BuildOrnate(snapshot);
 
             _exitButton.Visible = true;
             _exitButton.Enabled = true;
@@ -1260,6 +1278,8 @@ namespace Client.Main.Controls.UI.Game.Character
         protected override void OnThemeChanged(UiThemeChangedEventArgs e)
         {
             base.OnThemeChanged(e);
+            Scale = IsOriginal ? GfxMovie.InterfaceScale : 0.85f;
+            _hasCachedSnapshot = false;
             ControlSize = new Point(WINDOW_WIDTH, WINDOW_HEIGHT);
             ViewSize = ControlSize;
             InitializeLayout();

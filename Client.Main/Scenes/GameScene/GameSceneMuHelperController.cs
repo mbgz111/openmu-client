@@ -65,6 +65,11 @@ namespace Client.Main.Scenes
                 Visible = false
             };
             scene.Controls.Add(Window);
+            OriginalWindow = new OriginalMuHelperWindow();
+            scene.Controls.Add(OriginalWindow.Picker);
+            foreach (var sub in OriginalWindow.SubWindows)
+                scene.Controls.Add(sub);
+            scene.Controls.Add(OriginalWindow);
             scene.Controls.Add(_hud);
 
             // A helper started in a previous scene (relog, other character) must not carry over.
@@ -76,6 +81,24 @@ namespace Client.Main.Scenes
         }
 
         public MuHelperWindow Window { get; }
+
+        /// <summary>The game's own helper window, used by the Original interface.</summary>
+        public OriginalMuHelperWindow OriginalWindow { get; }
+
+        /// <summary>Opens or closes the helper window of the interface in use.</summary>
+        public void ToggleWindow()
+        {
+            if (OriginalMuHelperWindow.Usable)
+            {
+                Window.Hide();
+                OriginalWindow.Toggle();
+            }
+            else
+            {
+                OriginalWindow.Hide();
+                Window.Toggle();
+            }
+        }
 
         private GameSceneSkillController Skills => _scene.SkillController;
 

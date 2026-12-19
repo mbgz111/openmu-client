@@ -31,6 +31,44 @@ namespace Client.Main.Controls.UI.Game
         private uint _remainSeconds;
         private bool _enterHovered;
         private bool _closeHovered;
+        private OriginalKanturuWindow? _original;
+
+        internal bool CanEnter => _canEnter;
+
+        /// <summary>The three lines of the game's own window: the state, the players inside, the time left.</summary>
+        internal (string State, string Players, string Time) OriginalLines() => _state switch
+        {
+            1 => ($"The event opens in {Math.Max(1, (_remainSeconds + 59) / 60)} minute(s).", string.Empty, string.Empty),
+            2 when _canEnter => ("The gateway is open.", $"Players inside: {_users}", string.Empty),
+            4 when _canEnter => ("The Tower of Refinement is open.", string.Empty, $"Closes in {FormatHoursMinutes(_remainSeconds)}."),
+            2 or 3 => ("The battle is in progress.", "Entry is closed.", string.Empty),
+            _ => ("The gateway is closed.", string.Empty, string.Empty),
+        };
+
+        internal void Enter()
+        {
+            if (!_canEnter) return;
+            var service = MuGame.Network?.GetCharacterService();
+            if (service != null) _ = service.SendKanturuEnterRequestAsync();
+        }
+
+        /// <summary>With the Original interface the dialog shows in the game's own Kanturu window.</summary>
+        public override void Show()
+        {
+            if (OriginalKanturuWindow.Usable && MuGame.Instance?.ActiveScene is { } scene)
+            {
+                if (Visible) base.Hide();
+                _original ??= new OriginalKanturuWindow(this);
+                if (!ReferenceEquals(_original.Parent, scene))
+                    scene.Controls.Add(_original);
+                if (!_original.Visible)
+                    _original.Open();
+                return;
+            }
+
+            if (_original != null) _original.Visible = false;
+            base.Show();
+        }
 
         private KanturuGatewayWindow() : base(Width, Height)
         {
@@ -66,8 +104,10 @@ namespace Client.Main.Controls.UI.Game
 
         public override void Hide()
         {
-            if (!Visible) return;
-            base.Hide();
+            bool original = _original?.Visible == true;
+            if (!Visible && !original) return;
+            if (original) _original!.Visible = false;
+            if (Visible) base.Hide();
             var service = MuGame.Network?.GetCharacterService();
             if (service?.IsNpcDialogOpen == true) _ = service.SendCloseNpcRequestAsync();
         }

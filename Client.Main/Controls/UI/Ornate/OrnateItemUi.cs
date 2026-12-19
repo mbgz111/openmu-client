@@ -237,6 +237,10 @@ namespace Client.Main.Controls.UI.Ornate
             if (lines == null || lines.Count == 0)
                 return;
 
+            // The Original interface draws the tooltip box of the game data.
+            if (Client.Main.Controls.UI.Gfx.GfxTooltip.Draw(sb, lines, avoid, near))
+                return;
+
             const float size = 11f;
             const int spacing = 2, padX = 10, padY = 7;
             int width = 0, height = 0;

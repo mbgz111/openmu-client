@@ -64,6 +64,31 @@ namespace Client.Main.Controls.UI.Game
             _detailHeader = detailHeader;
             _valueHeader = valueHeader;
 
+            if (UiThemeManager.CurrentId == UiThemeId.Original)
+            {
+                // Original interface: the result as lines of the game's own message window.
+                var text = new System.Text.StringBuilder(title);
+                if (!string.IsNullOrEmpty(headline))
+                    text.Append("\n").Append(headline);
+                if (_details.Count > 0)
+                    text.Append("\n");
+                foreach (string detail in _details)
+                    text.Append("\n").Append(detail);
+                if (_rows.Count > 0)
+                    text.Append("\n");
+                foreach (Row row in _rows)
+                {
+                    text.Append("\n").Append(row.Name);
+                    if (!string.IsNullOrEmpty(row.Detail))
+                        text.Append("   ").Append(row.Detail);
+                    if (!string.IsNullOrEmpty(row.Value))
+                        text.Append("   ").Append(row.Value);
+                }
+
+                RequestDialog.ShowInfo(text.ToString());
+                return;
+            }
+
             int height = HeaderHeight + 14 + 24 + _details.Count * LineHeight
                 + (_rows.Count > 0 ? 10 + RowHeight + _rows.Count * RowHeight : 0)
                 + 14 + ButtonHeight + Pad;

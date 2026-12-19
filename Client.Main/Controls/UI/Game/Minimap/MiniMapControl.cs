@@ -22,7 +22,7 @@ using Microsoft.Xna.Framework.Input;
 
 namespace Client.Main.Controls.UI.Game
 {
-    public sealed class MiniMapControl : UIControl
+    public sealed partial class MiniMapControl : UIControl
     {
         private enum ProceduralMarkerKind : byte
         {
@@ -176,6 +176,7 @@ namespace Client.Main.Controls.UI.Game
             _markers.AddRange(markers);
             _hoverTargets.Clear();
             _zoom = InitialZoom;
+            LoadOriginalMap(worldIndex);
         }
 
         private static Color[] BuildTerrainMapPixels(
@@ -578,7 +579,11 @@ namespace Client.Main.Controls.UI.Game
 
             Visible = true;
             _nextMapRefresh = 0;
-            BringToFront();
+            // The game's own map lies on the world, under the bars and windows.
+            if (IsOriginal)
+                SendToBack();
+            else
+                BringToFront();
 
             if (_terrainMapPixels == null && _gameScene.World != null)
             {
@@ -610,6 +615,16 @@ namespace Client.Main.Controls.UI.Game
             {
                 Hide();
                 return;
+            }
+
+            if (IsOriginal)
+            {
+                UpdateOriginal();
+                if (OriginalActive)
+                {
+                    _tooltipText = null;
+                    return;
+                }
             }
 
             Point mousePosition = MuGame.Instance.UiMouseState.Position;
@@ -673,6 +688,12 @@ namespace Client.Main.Controls.UI.Game
             }
 
             SpriteBatch spriteBatch = GraphicsManager.Instance.Sprite;
+            if (OriginalActive)
+            {
+                DrawOriginal(spriteBatch);
+                return;
+            }
+
             SpriteBatchScope? scope = null;
             if (!SpriteBatchScope.BatchIsBegun)
             {

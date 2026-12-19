@@ -123,6 +123,18 @@ namespace Client.Main.Scenes
                 return;
             }
 
+            // A command picked in the command window of the game goes to the player under the pointer
+            // instead of the skill.
+            if (OriginalCommandWindow.Picked is var picked && picked != PlayerCommand.None &&
+                _scene.MouseHoverObject is Client.Main.Objects.Player.PlayerObject commandTarget && commandTarget != hero)
+            {
+                if (rightJustPressed)
+                    _scene.PlayerMenuController?.RunCommand(picked, commandTarget);
+                if (rightPressed)
+                    _scene.SetMouseInputConsumed();
+                return;
+            }
+
             // Allow continuous skill usage while holding right mouse button
             // The cooldown system (TryConsumeSkillDelay) will rate-limit the casting
             if (!rightPressed)

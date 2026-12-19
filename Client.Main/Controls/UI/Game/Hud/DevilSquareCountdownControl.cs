@@ -126,6 +126,12 @@ namespace Client.Main.Controls.UI.Game.Hud
         {
             if (!Visible || Status != GameControlStatus.Ready) return;
 
+            if (UiThemeManager.CurrentId == UiThemeId.Original)
+            {
+                DrawOriginal();
+                return;
+            }
+
             EnsureStaticSurface();
 
             var sb = GraphicsManager.Instance.Sprite;
@@ -145,6 +151,26 @@ namespace Client.Main.Controls.UI.Game.Hud
             Client.Main.Graphics.UiRenderTargetPool.Return(_staticSurface);
             _staticSurface = null;
             base.Dispose();
+        }
+
+        /// <summary>Original interface: the countdown as one gold line of the notices, without a panel.</summary>
+        private void DrawOriginal()
+        {
+            if (string.IsNullOrEmpty(_messageTemplate))
+                return;
+
+            int remaining = Math.Max(0, (int)Math.Ceiling(COUNTDOWN_SECONDS - (_latestTotalSeconds - _startTimeSeconds)));
+            string message = string.Format(_messageTemplate, remaining);
+            float size = Client.Main.Controls.UI.Gfx.GfxOverhead.FontSize;
+
+            var sb = GraphicsManager.Instance.Sprite;
+            using var scope = new SpriteBatchScope(sb, SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp,
+                transform: UiScaler.SpriteTransform);
+            Vector2 measured = Client.Main.Controls.UI.Ornate.OrnateDraw.Measure(message, size);
+            Rectangle box = DisplayRectangle;
+            // Just under the block of the notices, which ends at 81 % of the height.
+            var at = UiScaler.SnapToPixel(new Vector2(box.Center.X - measured.X / 2f, UiScaler.VirtualSize.Y * 0.81f + 4f));
+            Client.Main.Controls.UI.Ornate.OrnateDraw.Text(sb, message, at, size, new Color(255, 192, 0), Alpha);
         }
 
         public void StartCountdown(UpdateMiniGameState.MiniGameTypeState state)

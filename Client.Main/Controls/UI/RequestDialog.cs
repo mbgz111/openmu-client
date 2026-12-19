@@ -10,6 +10,7 @@ using System.Text;
 using Client.Main.Controls.UI.Common;
 using Client.Main.Controls.UI.Game.Common;
 using Client.Main.Controllers;
+using Client.Main.Controls.UI.Gfx;
 
 namespace Client.Main.Controls.UI
 {
@@ -73,6 +74,9 @@ namespace Client.Main.Controls.UI
 
         private bool _infoOnly = false; // single OK button mode
 
+        // Original interface: the message box of the game's own files takes the place of the label and buttons.
+        private readonly OriginalPopup _original;
+
         private RenderTarget2D _staticSurface;
         private bool _staticSurfaceDirty = true;
 
@@ -90,6 +94,7 @@ namespace Client.Main.Controls.UI
             set
             {
                 _rawText = value ?? string.Empty;
+                _original?.SetMessage(_rawText);
                 UpdateWrappedText();
                 AdjustSizeAndLayout();
             }
@@ -120,7 +125,7 @@ namespace Client.Main.Controls.UI
                 textColor: Theme.TextWhite,
                 hoverTextColor: Theme.TextGold,
                 disabledTextColor: Theme.TextDark);
-            _acceptButton.Click += (s, e) => { Accepted?.Invoke(this, EventArgs.Empty); Close(); };
+            _acceptButton.Click += (s, e) => Accept();
             Controls.Add(_acceptButton);
 
             _rejectButton = MakeButton(
@@ -132,18 +137,40 @@ namespace Client.Main.Controls.UI
                 textColor: Theme.TextWhite,
                 hoverTextColor: Theme.TextGold,
                 disabledTextColor: Theme.TextDark);
-            _rejectButton.Click += (s, e) => { Rejected?.Invoke(this, EventArgs.Empty); Close(); };
+            _rejectButton.Click += (s, e) => Reject();
             Controls.Add(_rejectButton);
 
             AdjustButtonSize(_acceptButton);
             AdjustButtonSize(_rejectButton);
 
+            if (OriginalPopup.Usable)
+            {
+                _original = new OriginalPopup();
+                _original.ShowChoice(_acceptButton.Text, _rejectButton.Text, Accept, Reject);
+                Controls.Add(_original);
+                _label.Visible = _acceptButton.Visible = _rejectButton.Visible = false;
+                _acceptButton.Interactive = _rejectButton.Interactive = false;
+            }
+
             UpdateWrappedText();
             AdjustSizeAndLayout();
         }
 
+        private void Accept()
+        {
+            Accepted?.Invoke(this, EventArgs.Empty);
+            Close();
+        }
+
+        private void Reject()
+        {
+            Rejected?.Invoke(this, EventArgs.Empty);
+            Close();
+        }
+
         private void SetButtonLabels(string acceptText, string rejectText)
         {
+            _original?.SetChoiceCaptions(acceptText, rejectText);
             bool layoutNeedsUpdate = false;
             if (!string.IsNullOrWhiteSpace(acceptText) && !_acceptButton.Text.Equals(acceptText, StringComparison.Ordinal))
             {
@@ -185,6 +212,7 @@ namespace Client.Main.Controls.UI
         private void SetInfoMode()
         {
             _infoOnly = true;
+            _original?.ShowOk("OK", Accept);
             _acceptButton.Text = "OK";
             AdjustButtonSize(_acceptButton);
             _rejectButton.Visible = false;
@@ -193,6 +221,13 @@ namespace Client.Main.Controls.UI
 
         private void AdjustSizeAndLayout()
         {
+            if (_original != null)
+            {
+                ControlSize = _original.UnitSize;
+                ViewSize = ControlSize;
+                return;
+            }
+
             int width = BASE_BG_WIDTH;
 
             int textHeight = _label.ControlSize.Y;
@@ -335,6 +370,12 @@ namespace Client.Main.Controls.UI
         public override void Draw(GameTime gameTime)
         {
             if (Status != GameControlStatus.Ready || !Visible) return;
+
+            if (_original != null)
+            {
+                _original.Draw(gameTime);
+                return;
+            }
 
             EnsureStaticSurface();
 

@@ -259,6 +259,18 @@ namespace Client.Main.Networking.PacketHandling.Handlers
             return Task.CompletedTask;
         }
 
+        /// <summary>The class change quest in progress (the first one the server reports as active), for the quest window.</summary>
+        internal static QuestDialogControl.QuestData ActiveQuest(CharacterState characterState)
+        {
+            for (byte index = 0; index <= 6; index++)
+            {
+                if (characterState.GetLegacyQuestState(index) == LegacyQuestState.Active)
+                    return BuildQuestData(index, LegacyQuestState.Active, characterState, null);
+            }
+
+            return null;
+        }
+
         private static QuestDialogControl.QuestData BuildQuestData(byte questIndex, LegacyQuestState state, CharacterState characterState, string blockReason)
         {
             var requirements = new List<QuestDialogControl.QuestRequirement>();

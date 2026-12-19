@@ -218,10 +218,40 @@ namespace Client.Main.Controls.UI.Game
             }
         }
 
+        private OriginalEventEnterWindow _original;
+
+        /// <summary>The text of the game's own window: the hints and what the hero carries for the gate.</summary>
+        private string OriginalText()
+        {
+            string status = _hasMatchingTicket ? $"Ticket OK: Blood Castle {_expectedTicketLevel}"
+                : _hasAnyTicket ? $"Ticket mismatch: need BC{_expectedTicketLevel}, have BC{_foundTicketLevel}"
+                : "Invisibility Cloak required to enter.";
+            return string.Join("\n", InstructionLines) + "\n\n" + status;
+        }
+
         public void ShowWindow()
         {
             EnsureCharacterState();
             RefreshEntryOptions();
+            if (OriginalEventEnterWindow.Usable && MuGame.Instance?.ActiveScene is { } scene)
+            {
+                // With the Original interface the gates show in the game's own window.
+                Visible = false;
+                _original ??= new OriginalEventEnterWindow(
+                    () => "Blood Castle",
+                    OriginalText,
+                    i => i < ENTRY_COUNT ? $"{_entryLabels[i]}  ({_entryRanges[i]})" : null,
+                    i => i == _activeIndex,
+                    HandleEntryClick,
+                    CloseWindow);
+                if (!ReferenceEquals(_original.Parent, scene))
+                    scene.Controls.Add(_original);
+                _original.Open();
+                SendCloseNpcRequest();
+                return;
+            }
+
+            if (_original != null) _original.Visible = false;
             Visible = true;
             BringToFront();
             SendCloseNpcRequest();
@@ -229,6 +259,7 @@ namespace Client.Main.Controls.UI.Game
 
         public void CloseWindow()
         {
+            if (_original != null) _original.Visible = false;
             Visible = false;
             _mouseCaptured = false;
             _isDragging = false;

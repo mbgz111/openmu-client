@@ -15,7 +15,7 @@ namespace Client.Main.Controls.UI.Game.Map
     /// <summary>
     /// Compact single-line location bar showing map name and coordinates.
     /// </summary>
-    public sealed class CurrentLocationControl : UIControl
+    public sealed partial class CurrentLocationControl : UIControl
     {
         private readonly CharacterState _characterState;
 
@@ -52,6 +52,9 @@ namespace Client.Main.Controls.UI.Game.Map
         public Point GetBuffAnchor(int gap)
         {
             var rect = DisplayRectangle;
+            if (IsOriginal)
+                return new Point(rect.Right + gap, rect.Y + gap);
+
             return new Point(rect.Right + gap, rect.Y);
         }
 
@@ -71,8 +74,17 @@ namespace Client.Main.Controls.UI.Game.Map
         public override void Update(GameTime gameTime)
         {
             base.Update(gameTime);
+            EnsureOriginalMovie();
             RefreshLayout();
             RefreshData();
+            if (IsOriginal)
+                UpdateOriginal();
+        }
+
+        public override bool OnClick()
+        {
+            base.OnClick();
+            return IsOriginal && OnOriginalClick();
         }
 
         public override void Draw(GameTime gameTime)
@@ -107,7 +119,10 @@ namespace Client.Main.Controls.UI.Game.Map
                     return;
                 }
 
-                DrawBar(spriteBatch);
+                if (IsOriginal)
+                    DrawOriginal(spriteBatch);
+                else
+                    DrawBar(spriteBatch);
             }
             finally
             {
@@ -118,12 +133,20 @@ namespace Client.Main.Controls.UI.Game.Map
         private void RefreshLayout()
         {
             Point virtualSize = UiScaler.VirtualSize;
-            if (virtualSize == _lastVirtualSize)
+            bool original = IsOriginal;
+            if (virtualSize == _lastVirtualSize && original == _layoutOriginal)
             {
                 return;
             }
 
             _lastVirtualSize = virtualSize;
+            _layoutOriginal = original;
+            Interactive = original;
+            if (original)
+            {
+                RefreshOriginalLayout();
+                return;
+            }
 
             float scaleX = virtualSize.X / (IsSeason6 ? 1280f : 1024f);
             float scaleY = virtualSize.Y / (IsSeason6 ? 720f : 768f);

@@ -9,7 +9,7 @@ using System;
 
 namespace Client.Main.Controls.UI.Login
 {
-    public class LoginDialog : PopupFieldDialog
+    public partial class LoginDialog : PopupFieldDialog
     {
         // Fields
         private readonly TextureControl _line1;
@@ -53,6 +53,9 @@ namespace Client.Main.Controls.UI.Login
         {
             ControlSize = new Point(300, 200);
             Interactive = true;
+
+            // Below everything else: the game's own account box (Original interface).
+            Controls.Add(_originalBox = CreateOriginalBox());
 
             Controls.Add(_titleLabel = new LabelControl
             {
@@ -170,6 +173,20 @@ namespace Client.Main.Controls.UI.Login
 
         private void ApplyThemeLayout()
         {
+            bool original = IsOriginal;
+            if (_originalBox != null)
+                _originalBox.Visible = original;
+            _titleLabel.Visible = _serverNameLabel.Visible = _userLabel.Visible = _passwordLabel.Visible = true;
+            if (original)
+            {
+                ApplyOriginalLayout();
+                return;
+            }
+
+            _userInput.BorderThickness = 0;
+            _passwordInput.BorderThickness = 0;
+            _userInput.FontSize = 12f;
+            _passwordInput.FontSize = 12f;
             bool classic = !LoginUiTheme.UseModernLayout;
             ControlSize = classic
                 ? new Point(LoginLayout.PanelWidth, LoginLayout.PanelHeight)
@@ -249,6 +266,13 @@ namespace Client.Main.Controls.UI.Login
 
         public override void Draw(GameTime gameTime)
         {
+            if (IsOriginal)
+            {
+                if (Status == GameControlStatus.Ready && Visible)
+                    DrawOriginal(gameTime);
+                return;
+            }
+
             if (LoginUiTheme.UseModernLayout)
             {
                 base.Draw(gameTime);

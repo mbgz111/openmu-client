@@ -78,9 +78,17 @@ namespace Client.Main.Networking.PacketHandling.Handlers
             else { headline = "DEFEAT"; color = new Color(255, 128, 128); }
 
             var details = new[] { $"Allied Forces {result.AlliedPoints}  :  {result.IllusionPoints} Illusion Forces" };
+            var players = new List<Controls.UI.Game.OriginalIllusionTempleResult.Player>(result.Rows.Count);
+            foreach (var row in result.Rows)
+                players.Add(new(row.Name, row.Team, row.Experience.ToString("N0"), string.Equals(row.Name, ownName, StringComparison.Ordinal)));
+            int outcome = winner < 0 || ownTeam < 0 ? 0 : ownTeam == winner ? 1 : -1;
+            int alliedPoints = result.AlliedPoints, illusionPoints = result.IllusionPoints;
             MuGame.ScheduleOnMainThread(() =>
             {
                 InstancedEventHud.Instance.Hide();
+                // Original interface: the result window of the game's own file.
+                if (Controls.UI.Game.OriginalIllusionTempleResult.TryShow(MuGame.Instance?.ActiveScene, alliedPoints, illusionPoints, players, outcome))
+                    return;
                 InstancedEventResultWindow.Instance.ShowResult("ILLUSION TEMPLE", headline, color, details, rows, "Team", "Experience");
             });
         }

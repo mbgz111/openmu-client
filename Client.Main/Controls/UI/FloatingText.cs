@@ -36,6 +36,8 @@ namespace Client.Main.Controls.UI
         private static readonly Color GoldenNoticeColor = new(255, 200, 80);
         private static readonly Color GuildNoticeColor = new(100, 255, 200);
         private static readonly Color NoticeBackgroundColor = new(0, 0, 0, 128);
+        private static readonly Color OriginalNoticeColor = new(255, 192, 0);
+        private const float OriginalNoticeHeight = 12f;
 
         // ─────────────────────────── Constructors ───────────────────────────
         public FloatingText(string text, Color color, Vector2 spawnCenter, float creationTime)
@@ -110,6 +112,23 @@ namespace Client.Main.Controls.UI
 
             var spriteBatch = GraphicsManager.Instance.Sprite;
             var pixel = GraphicsManager.Instance.Pixel;
+
+            if (UiThemeManager.CurrentId == UiThemeId.Original && IsGoldenNotice)
+            {
+                // Original interface: the gold 12-pixel line of the game's notice file, no band behind it.
+                SpriteFont noticeFont = GraphicsManager.GetUiFont(
+                    OriginalNoticeHeight * Gfx.GfxMovie.InterfaceScale * 0.86f, out float noticeScale);
+                if (noticeFont != null)
+                {
+                    Vector2 size = noticeFont.MeasureString(Text) * noticeScale;
+                    Vector2 at = new((int)(_center.X - size.X * 0.5f), (int)(_center.Y - size.Y * 0.5f));
+                    spriteBatch.DrawString(noticeFont, Text, at + Vector2.One, Color.Black * 0.8f, 0f, Vector2.Zero,
+                        noticeScale, SpriteEffects.None, 0f);
+                    spriteBatch.DrawString(noticeFont, Text, at, OriginalNoticeColor, 0f, Vector2.Zero,
+                        noticeScale, SpriteEffects.None, 0f);
+                    return;
+                }
+            }
 
             Vector2 scaledSize = _rawSize * FONT_SCALE;
             Vector2 drawPos = _center - scaledSize * 0.5f;

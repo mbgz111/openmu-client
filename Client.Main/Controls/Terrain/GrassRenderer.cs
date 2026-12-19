@@ -26,6 +26,8 @@ namespace Client.Main.Controls.Terrain
         private const int ChunksPerSide = (Constants.TERRAIN_SIZE + ChunkSize - 1) / ChunkSize;
         private const float GrassUvWidth = 64f / 256f;
         private const float GrassHeightMultiplier = 2f;
+        // The stylised look keeps the ground grass low, so the new bushes stand out instead of a wall of blades.
+        private const float NewStyleGrassHeight = 0.5f;
         private const float GrassHorizontalOffset = -50f;
         private const float GrassWindPadding = 80f;
         private const float SpecialHeight = 1200f;
@@ -358,7 +360,8 @@ namespace Client.Main.Controls.Terrain
                         continue;
                     }
 
-                    float height = _grassTextures[textureIndex].Height * GrassHeightMultiplier;
+                    float height = _grassTextures[textureIndex].Height * GrassHeightMultiplier *
+                        (Constants.NEW_MODELS ? NewStyleGrassHeight : 1f);
                     Vector3 bottomLeft = CreateTerrainPosition(x, y, index1);
                     Vector3 bottomRight = CreateTerrainPosition(x + 1, y + 1, index3);
                     float u = x * GrassUvWidth + rowOffsets[y & terrainMask];
@@ -590,6 +593,7 @@ namespace Client.Main.Controls.Terrain
             effect.Parameters["WorldViewProjection"]?.SetValue(Camera.Instance.ViewProjection);
             effect.Parameters["ShadowMaskViewProjection"]?.SetValue(hasMask ? GroundShadowMask.ViewProjection : Matrix.Identity);
             effect.Parameters["ShadowStrength"]?.SetValue(hasMask ? GrassShadowStrength : 0f);
+            effect.Parameters["LightShift"]?.SetValue(Graphics.SunCycleManager.AmbientColor - Vector3.One);
             (effect.Parameters["ShadowMask"] ?? effect.Parameters["ShadowMaskSampler"])?.SetValue(
                 hasMask ? GroundShadowMask.Texture : GraphicsManager.Instance.Pixel);
         }

@@ -127,6 +127,25 @@ namespace Client.Main.Controls.UI.Game
 
         public void ShowResult(bool success, ulong experience, int zen, int score)
         {
+            if (UiThemeManager.CurrentId == UiThemeId.Original)
+            {
+                // Original interface: the words of the game in its own message window.
+                static string Words(int key, string fallback) =>
+                    Client.Main.Core.Utilities.GlobalText.Get(key) is { Length: > 0 } text ? text : fallback;
+                static string Number(int key, string fallback, ulong value) =>
+                    Words(key, fallback).Replace("%d", value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
+
+                string head = success
+                    ? Words(858, "Congratulations! You have successfully") + "\n" + Words(857, "completed the Blood Castle Quest!")
+                    : Words(860, "Unfortunately, you have failed") + "\n" + Words(859, "to complete the Blood Castle Quest.");
+                string text = head + "\n\n" + Number(861, "Rewarded Exp: %d", experience);
+                if (zen > 0)
+                    text += "\n" + Number(862, "Rewarded Zen: %d", (ulong)zen);
+                text += "\n" + Number(863, "Blood Castle Point: %d", (ulong)Math.Max(0, score));
+                RequestDialog.ShowInfo(text);
+                return;
+            }
+
             _success = success;
             _experience = experience;
             _zen = zen;

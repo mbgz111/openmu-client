@@ -19,7 +19,7 @@ using System.Threading.Tasks;
 
 namespace Client.Main.Scenes
 {
-    public class LoginScene : BaseScene
+    public partial class LoginScene : BaseScene
     {
         // Fields
         private LoginDialog _loginDialog;
@@ -29,9 +29,6 @@ namespace Client.Main.Scenes
         private LabelControl _statusLabel;
         private ClientConnectionState _previousStateHandled = ClientConnectionState.Initial;
 
-        private bool _previousDayNightEnabled;
-        private Vector3 _previousSunDirection;
-        private bool _dayNightPatched;
 
         private NetworkManager _networkManager;
         private ILogger<LoginScene> _logger;
@@ -64,31 +61,12 @@ namespace Client.Main.Scenes
             _loginDialog.CancelAttempt += LoginDialog_CancelAttempt;
             Controls.Add(_loginDialog);
             UiThemeManager.ThemeChanged += LoginScene_ThemeChanged;
+            InitializeOriginalChrome();
 
             // Server selection UI elements are initialized later in InitializeServerSelectionUI
             _nonEventGroup = null;
             _eventGroup = null;
             _serverList = null;
-        }
-
-        private void DisableDayNightCycleForScene()
-        {
-            if (_dayNightPatched) return;
-
-            _dayNightPatched = true;
-            _previousDayNightEnabled = Constants.ENABLE_DAY_NIGHT_CYCLE;
-            _previousSunDirection = Constants.SUN_DIRECTION;
-            Constants.ENABLE_DAY_NIGHT_CYCLE = false;
-            SunCycleManager.ResetToDefault();
-        }
-
-        private void RestoreDayNightCycle()
-        {
-            if (!_dayNightPatched) return;
-
-            Constants.ENABLE_DAY_NIGHT_CYCLE = _previousDayNightEnabled;
-            Constants.SUN_DIRECTION = _previousSunDirection;
-            _dayNightPatched = false;
         }
 
         // This method is now part of the new progress reporting system
@@ -99,7 +77,6 @@ namespace Client.Main.Scenes
             // World Loading is 20% to 70% (0.2 to 0.7 progress)
             // Sound & UI checks are 70% to 90% (0.7 to 0.9 progress)
 
-            DisableDayNightCycleForScene();
             progressCallback?.Invoke("Initializing Network Manager...", 0.05f);
             _networkManager = MuGame.Network ?? throw new InvalidOperationException("NetworkManager not initialized in MuGame");
             SubscribeToNetworkEvents();
@@ -185,13 +162,13 @@ namespace Client.Main.Scenes
             }
             UiThemeManager.ThemeChanged -= LoginScene_ThemeChanged;
             UnsubscribeFromNetworkEvents();
-            RestoreDayNightCycle();
             base.Dispose();
         }
 
         private void LoginScene_ThemeChanged(object sender, UiThemeChangedEventArgs e)
         {
             _statusLabel.TextColor = Color.Yellow;
+            ApplyOriginalChrome();
             ApplyServerSelectionLayout();
         }
 
@@ -374,7 +351,8 @@ namespace Client.Main.Scenes
             bool showLogin = showLoginDialog && !hideAll;
 
             if (_nonEventGroup != null) _nonEventGroup.Visible = showSelection && !showLogin;
-            if (_eventGroup != null) _eventGroup.Visible = showSelection && !showLogin;
+            // The server sends a single list; the Original interface shows no second group repeating it.
+            if (_eventGroup != null) _eventGroup.Visible = showSelection && !showLogin && !IsOriginalTheme;
             if (_loginDialog != null)
             {
                 _loginDialog.Visible = showLogin;
@@ -436,7 +414,7 @@ namespace Client.Main.Scenes
             if (_nonEventGroup != null)
                 _nonEventGroup.Visible = true;
             if (_eventGroup != null)
-                _eventGroup.Visible = true;
+                _eventGroup.Visible = !IsOriginalTheme;
             if (_serverList != null)
                 _serverList.Visible = hasServers;
         }

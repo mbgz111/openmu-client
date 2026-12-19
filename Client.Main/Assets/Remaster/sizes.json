@@ -1,4 +1,12 @@
 {
+ "Item/NEWWW.jpg": [
+  128,
+  64
+ ],
+ "Item/NEWW_R.jpg": [
+  128,
+  64
+ ],
  "Object1/badge_03": [
   64,
   64
@@ -134,6 +142,26 @@
  "Object1/winecup": [
   32,
   32
+ ],
+ "Player/boots_13m.jpg": [
+  64,
+  64
+ ],
+ "Player/gloves_13m.jpg": [
+  64,
+  64
+ ],
+ "Player/head_13m.jpg": [
+  64,
+  64
+ ],
+ "Player/lower_13m.jpg": [
+  128,
+  128
+ ],
+ "Player/upper_13m.jpg": [
+  128,
+  128
  ],
  "World1/TileGround01": [
   256,

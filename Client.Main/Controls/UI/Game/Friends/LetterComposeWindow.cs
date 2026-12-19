@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Text;
 using Client.Main.Controls.UI.Game.Common;
 using Client.Main.Controls.UI.Game.Inventory;
+using Client.Main.Controls.UI.Gfx;
 using Client.Main.Core.Client;
 using Client.Main.Models;
 using Microsoft.Xna.Framework;
@@ -69,6 +70,62 @@ namespace Client.Main.Controls.UI.Game.Friends
 
         protected override string Title => "WRITE LETTER";
 
+        // ─────────────────────────────── Original interface ───────────────────────────────
+
+        // Stage pixels of "Content_Send" of Data/Interface/GFx/FriendWindow.
+        private static readonly Rectangle OriginalToBox = new(115, 45, 286, 15);
+        private static readonly Rectangle OriginalSubjectBox = new(115, 69, 286, 15);
+        private static readonly Rectangle OriginalBodyBox = new(20, 94, 212, 126);
+        private const int OriginalLineHeight = 12;
+
+        protected override string? OriginalContent => "Content_Send";
+
+        protected override void BuildOriginal(GfxWindowControl frame)
+        {
+            frame.AddButton("content.btnSend", "Send", Send);
+            frame.AddButton("content.btnClose", "Close", Hide);
+        }
+
+        protected override void LayoutFields(bool original)
+        {
+            if (original)
+            {
+                GfxTextInput.Place(_to, OriginalToBox);
+                GfxTextInput.Place(_subject, OriginalSubjectBox);
+                GfxTextInput.Place(_body, OriginalBodyBox);
+            }
+            else
+            {
+                _body.ViewSize = new Point(BodyLocal.Width, BodyLocal.Height);
+            }
+        }
+
+        // The body field only collects the keys; the window writes the wrapped text itself.
+        protected override bool DrawsField(TextFieldControl field) => field != _body;
+
+        private float BodyTextSize => Original ? OriginalTextSize : TextSize;
+
+        private float BodyTextWidth => Original ? OriginalBox(OriginalBodyBox).Width - 4 : BodyLocal.Width - 20;
+
+        protected override void UpdateOriginal(GameTime gameTime, bool mouseInside, int wheel) => MoveCaretWithArrows();
+
+        protected override void DrawOriginal(SpriteBatch sb, GameTime gameTime)
+        {
+            DrawOriginalText(sb, _waiting ? "Write Letter (sending...)" : "Write Letter", 54f, 18f, OriginalGold);
+            DrawOriginalText(sb, "To", 34f, 45f, OriginalGold);
+            DrawOriginalText(sb, "Title", 34f, 69f, OriginalGold);
+            Rectangle body = OriginalBox(OriginalBodyBox);
+            DrawBody(sb, gameTime, new Rectangle(body.X + 2, body.Y, body.Width - 4, body.Height), OriginalLineHeight, GfxTextInput.DefaultColor);
+        }
+
+        private void Fail(string message)
+        {
+            if (Original)
+                RequestDialog.ShowInfo(message);
+            else
+                _error = message;
+        }
+
         public void ShowFor(string receiver, string subject)
         {
             _to.Value = receiver ?? string.Empty;
@@ -86,7 +143,7 @@ namespace Client.Main.Controls.UI.Game.Friends
             if (!_waiting) return;
             _waiting = false;
             if (result == 1) Hide(); // Success
-            else _error = "The letter was not sent.";
+            else Fail("The letter was not sent.");
         }
 
         private string? GetBlocker()
@@ -102,7 +159,7 @@ namespace Client.Main.Controls.UI.Game.Friends
             if (_waiting) return;
             if (GetBlocker() is { } blocker)
             {
-                _error = blocker;
+                Fail(blocker);
                 return;
             }
             if (MuGame.Network?.GetCharacterService() is not { } service) return;
@@ -115,7 +172,11 @@ namespace Client.Main.Controls.UI.Game.Friends
         {
             _sendHovered = Translate(SendLocal).Contains(MousePosition);
             _cancelHovered = Translate(CancelLocal).Contains(MousePosition);
+            MoveCaretWithArrows();
+        }
 
+        private void MoveCaretWithArrows()
+        {
             if (!IsFocused(_body)) return;
             var keyboard = MuGame.Instance.Keyboard;
             var previous = MuGame.Instance.PrevKeyboard;
@@ -125,15 +186,16 @@ namespace Client.Main.Controls.UI.Game.Friends
 
             // Up/Down keep the caret column on the previous/next wrapped line.
             string text = _body.Value;
-            var segments = WrapSegments(text, BodyLocal.Width - 20);
+            float size = BodyTextSize;
+            var segments = WrapSegments(text, BodyTextWidth, size);
             int line = FindLine(segments, _body.CaretIndex);
             int target = line + direction;
             if (target < 0 || target >= segments.Count) return;
-            float x = PlayerShopUi.Measure(text.Substring(segments[line].Start, _body.CaretIndex - segments[line].Start), TextSize).X;
+            float x = PlayerShopUi.Measure(text.Substring(segments[line].Start, _body.CaretIndex - segments[line].Start), size).X;
             var (start, length) = segments[target];
             int column = 0;
             while (column < length && text[start + column] != '\n' &&
-                   PlayerShopUi.Measure(text.Substring(start, column + 1), TextSize).X <= x + 2)
+                   PlayerShopUi.Measure(text.Substring(start, column + 1), size).X <= x + 2)
                 column++;
             _body.CaretIndex = start + column;
         }
@@ -142,7 +204,7 @@ namespace Client.Main.Controls.UI.Game.Friends
         /// Word-wraps the text into (start, length) segments of the original string so the caret index maps to a line.
         /// A segment ends after its break character (space or '\n').
         /// </summary>
-        private static List<(int Start, int Length)> WrapSegments(string text, float maxWidth)
+        private static List<(int Start, int Length)> WrapSegments(string text, float maxWidth, float size)
         {
             var segments = new List<(int, int)>();
             int lineStart = 0, lastSpace = -1;
@@ -162,7 +224,7 @@ namespace Client.Main.Controls.UI.Game.Friends
                     continue;
                 }
                 if (c == ' ') lastSpace = i;
-                if (PlayerShopUi.Measure(text.Substring(lineStart, i - lineStart + 1), TextSize).X > maxWidth && i > lineStart)
+                if (PlayerShopUi.Measure(text.Substring(lineStart, i - lineStart + 1), size).X > maxWidth && i > lineStart)
                 {
                     int breakAt = lastSpace >= lineStart ? lastSpace + 1 : i;
                     segments.Add((lineStart, breakAt - lineStart));
@@ -205,6 +267,35 @@ namespace Client.Main.Controls.UI.Game.Friends
             PlayerShopUi.DrawButton(sb, Translate(CancelLocal), "CANCEL", _cancelHovered, true, ModernHudTheme.Danger, Alpha, 14f);
         }
 
+        /// <summary>Writes the wrapped text of the letter with its caret into <paramref name="area"/>.</summary>
+        private void DrawBody(SpriteBatch sb, GameTime gameTime, Rectangle area, int lineHeight, Color color)
+        {
+            float size = BodyTextSize;
+            string text = _body.Value;
+            var segments = WrapSegments(text, area.Width, size);
+            int caret = _body.CaretIndex;
+            int caretLine = FindLine(segments, caret);
+            int visible = Math.Max(1, area.Height / lineHeight - (Original ? 0 : 1));
+
+            // Keep the caret line visible.
+            _firstLine = Math.Clamp(_firstLine, Math.Max(0, caretLine - visible + 1), caretLine);
+            for (int i = _firstLine; i < segments.Count && i < _firstLine + visible; i++)
+            {
+                var (start, length) = segments[i];
+                string line = text.Substring(start, length).TrimEnd('\n');
+                PlayerShopUi.DrawText(sb, line, new Vector2(area.X, area.Y + (i - _firstLine) * lineHeight), color, size, Alpha);
+            }
+
+            if (IsFocused(_body) && (int)(gameTime.TotalGameTime.TotalSeconds * 2) % 2 == 0)
+            {
+                var (start, _) = segments[caretLine];
+                string before = text.Substring(start, Math.Max(0, caret - start)).TrimEnd('\n');
+                float x = area.X + PlayerShopUi.Measure(before, size).X;
+                int y = area.Y + (caretLine - _firstLine) * lineHeight;
+                PlayerShopUi.DrawText(sb, "|", new Vector2(x - 2, y), color, size, Alpha, shadow: false);
+            }
+        }
+
         protected override void DrawOverlay(SpriteBatch sb, GameTime gameTime)
         {
             DrawPlaceholder(sb, _to, "Character name");
@@ -216,28 +307,7 @@ namespace Client.Main.Controls.UI.Game.Friends
             if (IsFocused(_body))
                 Client.Main.Controls.UI.Common.UiDrawHelper.DrawBorder(sb, body, ModernHudTheme.AccentBright * Alpha);
 
-            string text = _body.Value;
-            var segments = WrapSegments(text, body.Width - 20);
-            int caret = _body.CaretIndex;
-            int caretLine = FindLine(segments, caret);
-            int visible = BodyHeight / LineHeight - 1;
-            // Keep the caret line visible.
-            _firstLine = Math.Clamp(_firstLine, Math.Max(0, caretLine - visible + 1), caretLine);
-            for (int i = _firstLine; i < segments.Count && i < _firstLine + visible; i++)
-            {
-                var (start, length) = segments[i];
-                string line = text.Substring(start, length).TrimEnd('\n');
-                PlayerShopUi.DrawText(sb, line, new Vector2(body.X + 10, body.Y + 8 + (i - _firstLine) * LineHeight), ModernHudTheme.TextWhite, TextSize, Alpha);
-            }
-
-            if (IsFocused(_body) && (int)(gameTime.TotalGameTime.TotalSeconds * 2) % 2 == 0)
-            {
-                var (start, _) = segments[caretLine];
-                string before = text.Substring(start, Math.Max(0, caret - start)).TrimEnd('\n');
-                float x = body.X + 10 + PlayerShopUi.Measure(before, TextSize).X;
-                int y = body.Y + 8 + (caretLine - _firstLine) * LineHeight;
-                PlayerShopUi.DrawText(sb, "|", new Vector2(x - 2, y), ModernHudTheme.TextWhite, TextSize, Alpha, shadow: false);
-            }
+            DrawBody(sb, gameTime, new Rectangle(body.X + 10, body.Y + 8, body.Width - 20, body.Height - 8), LineHeight, ModernHudTheme.TextWhite);
 
             if (_body.Value.Length == 0 && !IsFocused(_body))
                 PlayerShopUi.DrawText(sb, "Write your message here (Enter = new line, arrows move the cursor)", new Vector2(body.X + 10, body.Y + 8),

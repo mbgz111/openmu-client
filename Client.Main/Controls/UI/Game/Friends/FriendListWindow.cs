@@ -51,6 +51,32 @@ namespace Client.Main.Controls.UI.Game.Friends
             Margin = new Margin { Right = 320 };
             _nameField = AddField(Pad, InputY, Width - Pad * 2 - 78, FriendManager.MaxNameLength);
             _nameField.EnterKeyPressed += (_, _) => MuGame.ScheduleOnMainThread(AddFriend);
+            OriginalWindow = new OriginalFriendMenu(friends);
+        }
+
+        /// <summary>The game's own window, shown in place of this one with the Original interface.</summary>
+        internal OriginalFriendMenu OriginalWindow { get; }
+
+        public override void Show()
+        {
+            if (OriginalFriendMenu.Usable)
+                OriginalWindow.Show();
+            else
+                base.Show();
+        }
+
+        public override void Hide()
+        {
+            OriginalWindow.Hide();
+            base.Hide();
+        }
+
+        public override void Toggle()
+        {
+            if (OriginalFriendMenu.Usable)
+                OriginalWindow.Toggle();
+            else
+                base.Toggle();
         }
 
         protected override string Title => "FRIENDS";
@@ -67,6 +93,12 @@ namespace Client.Main.Controls.UI.Game.Friends
 
         public void ShowLetters()
         {
+            if (OriginalFriendMenu.Usable)
+            {
+                OriginalWindow.ShowLetters();
+                return;
+            }
+
             _tab = Tab.Mail;
             _scroll = 0;
             Show();

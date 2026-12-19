@@ -281,6 +281,8 @@ UNIFORM_DEFAULT(int, ActiveLightCount, 0); // exact count uploaded by CPU; avoid
 UNIFORM_DEFAULT(float, DebugLightingAreas, 0.0);
 UNIFORM_DEFAULT(float, TerrainDynamicIntensityScale, 1.5);
 UNIFORM_DEFAULT(float, GlobalLightMultiplier, 1.0);
+// Colour of the baked light at this hour of the day (white = unchanged). Lamps and fires are added untinted.
+UNIFORM_DEFAULT(float3, GlobalLightTint, float3(1.0, 1.0, 1.0));
 
 
 UNIFORM_DEFAULT(float2, TerrainUvScale, float2(0.0, 0.0));
@@ -883,7 +885,7 @@ float4 PS_Terrain(PixelInput input) : SV_Target
         texColor.rgb = lerp(a, b, blend) * (0.9 + tone * 0.18);
     }
 
-    float3 finalLight = input.Color.rgb * GlobalLightMultiplier +
+    float3 finalLight = input.Color.rgb * GlobalLightMultiplier * GlobalLightTint +
                         input.DynamicLight * TerrainDynamicIntensityScale;
 
     // Normal is only needed for the shadow bias: normalise it only when shadows are on.
@@ -949,8 +951,8 @@ float4 ShadeSnow(SnowPixelInput input, bool opaque, bool overlay)
     [branch] if (ShadowsEnabled >= 0.5)
         shadow = ShadowLightScale(SampleShadow(input.ShadowCoord, normal));
 
-    float3 terrainLight = input.TerrainLight.rgb * GlobalLightMultiplier;
-    float3 smoothLight = saturate(input.Color.rgb + SnowAmbientLight) * GlobalLightMultiplier;
+    float3 terrainLight = input.TerrainLight.rgb * GlobalLightMultiplier * GlobalLightTint;
+    float3 smoothLight = saturate(input.Color.rgb + SnowAmbientLight) * GlobalLightMultiplier * GlobalLightTint;
     float3 light = lerp(terrainLight, smoothLight, materialDepth);
     light += input.DynamicLight * TerrainDynamicIntensityScale;
     light *= shadow;
@@ -1292,7 +1294,9 @@ struct ShadowVertexOutput
 ShadowVertexOutput ShadowVS(VertexInput input)
 {
     ShadowVertexOutput output;
-    float4 worldPos = mul(float4(input.Position, 1.0), World);
+    // Only the first three columns of World are used anywhere else, so the OpenGL build of the effect knows it as a
+    // 4x3 parameter and never uploads the fourth: w has to be written here or every caster collapses to w = 0.
+    float4 worldPos = float4(mul(float4(input.Position, 1.0), World).xyz, 1.0);
     output.Position = mul(worldPos, LightViewProjection);
     output.TexCoord = CalculateProceduralUV(worldPos.xyz, input.TexCoord) + TextureCoordinateOffset;
     output.Depth = output.Position.zw;
@@ -1307,7 +1311,7 @@ ShadowVertexOutput ShadowVS_Skinned(VertexInputSkinned input)
 {
     ShadowVertexOutput output;
     float4 localPos = mul(float4(input.Position, 1.0), LoadBone(BoneIndex(input.BoneIndices.x)));
-    float4 worldPos = mul(localPos, World);
+    float4 worldPos = float4(mul(localPos, World).xyz, 1.0);
     output.Position = mul(worldPos, LightViewProjection);
     output.TexCoord = input.TexCoord + TextureCoordinateOffset;
     output.Depth = output.Position.zw;

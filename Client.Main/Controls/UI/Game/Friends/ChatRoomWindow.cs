@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Client.Main.Controls.UI.Game.Common;
 using Client.Main.Controllers;
 using Client.Main.Controls.UI.Game.Inventory;
+using Client.Main.Controls.UI.Gfx;
 using Client.Main.Core.Client;
 using Client.Main.Models;
 using Client.Main.Networking;
@@ -64,6 +65,10 @@ namespace Client.Main.Controls.UI.Game.Friends
         public ushort RoomId => _session.RoomId;
 
         protected override string Title => "CHAT";
+
+        /// <summary>The others in the room, or the friend the room was opened with.</summary>
+        internal string Participants => Subtitle ?? _session.FriendName;
+
         protected override string? Subtitle
         {
             get
@@ -77,8 +82,100 @@ namespace Client.Main.Controls.UI.Game.Friends
 
         public override void Show()
         {
+            bool original = Original;
             base.Show();
+            if (original != Original)
+                RebuildLines();
             FocusField(_input);
+        }
+
+        // ─────────────────────────────── Original interface ───────────────────────────────
+
+        // Stage pixels of "Popup_Talk_Test" of Data/Interface/GFx/FriendWindow.
+        private static readonly Rectangle OriginalInputBox = new(20, 235, 260, 15);
+        private static readonly Rectangle OriginalLogBox = new(20, 49, 270, 172);
+        private static readonly Rectangle OriginalTalkersBox = new(321, 49, 72, 172);
+        private const int OriginalLineHeight = 12;
+        private GfxWindowButton? _invite;
+
+        protected override string? OriginalContent => "Popup_Talk_Test";
+
+        protected override void BuildOriginal(GfxWindowControl frame)
+        {
+            _invite = frame.AddButton("content.btnInvite", "Invite", () =>
+            {
+                _pickerOpen = !_pickerOpen && _session.IsConnected;
+                RefreshPickable();
+            });
+        }
+
+        protected override void LayoutFields(bool original)
+        {
+            if (original)
+                GfxTextInput.Place(_input, OriginalInputBox);
+        }
+
+        /// <summary>Row of the list at the right: the people in the room, or the friends to invite.</summary>
+        private Rectangle OriginalNameRow(int index)
+        {
+            Rectangle box = OriginalBox(OriginalTalkersBox);
+            return new Rectangle(box.X, box.Y + (index + 1) * OriginalLineHeight, box.Width, OriginalLineHeight);
+        }
+
+        protected override void UpdateOriginal(GameTime gameTime, bool mouseInside, int wheel)
+        {
+            int visible = OriginalBox(OriginalLogBox).Height / OriginalLineHeight;
+            if (wheel != 0) _scrollFromBottom += Math.Sign(wheel) * 2;
+            _scrollFromBottom = Math.Clamp(_scrollFromBottom, 0, Math.Max(0, _lines.Count - visible));
+
+            if (_invite != null)
+            {
+                _invite.Caption = _pickerOpen ? "Cancel" : "Invite";
+                _invite.Enabled = _session.IsConnected;
+            }
+
+            _hoveredPick = -1;
+            if (!_pickerOpen) return;
+            RefreshPickable();
+            for (int i = 0; i < _pickable.Count; i++)
+                if (OriginalNameRow(i).Contains(MousePosition)) _hoveredPick = i;
+            if (LeftPressed && _hoveredPick >= 0) Invite(_pickable[_hoveredPick]);
+        }
+
+        protected override void DrawOriginal(SpriteBatch sb, GameTime gameTime)
+        {
+            DrawOriginalText(sb, "Chat: " + Participants, 54f, 18f, OriginalGold);
+
+            Rectangle log = OriginalBox(OriginalLogBox);
+            int visible = log.Height / OriginalLineHeight;
+            int end = _lines.Count - _scrollFromBottom;
+            int start = Math.Max(0, end - visible);
+            for (int i = start; i < end; i++)
+                PlayerShopUi.DrawText(sb, _lines[i].Text, new Vector2(log.X + 2, log.Y + (i - start) * OriginalLineHeight), _lines[i].Color, OriginalTextSize, Alpha);
+
+            Rectangle names = OriginalBox(OriginalTalkersBox);
+            PlayerShopUi.DrawText(sb, _pickerOpen ? "Invite" : "In chat", new Vector2(names.X + 2, names.Y), OriginalGold, OriginalTextSize, Alpha);
+            if (_pickerOpen)
+            {
+                for (int i = 0; i < _pickable.Count; i++)
+                {
+                    Rectangle row = OriginalNameRow(i);
+                    if (_hoveredPick == i) sb.Draw(GraphicsManager.Instance.Pixel, row, new Color(0, 153, 153) * (0.4f * Alpha));
+                    PlayerShopUi.DrawText(sb, _pickable[i], new Vector2(row.X + 2, row.Y), GfxTextInput.DefaultColor, OriginalTextSize, Alpha);
+                }
+
+                if (_pickable.Count == 0)
+                    PlayerShopUi.DrawText(sb, "No friend", new Vector2(names.X + 2, OriginalNameRow(0).Y), OriginalText, OriginalTextSize, Alpha);
+                return;
+            }
+
+            int index = 0;
+            foreach (string name in _session.GetClientNames())
+            {
+                Rectangle row = OriginalNameRow(index++);
+                if (row.Bottom > names.Bottom) break;
+                PlayerShopUi.DrawText(sb, name, new Vector2(row.X + 2, row.Y), name == _ownName ? new Color(200, 255, 0) : GfxTextInput.DefaultColor, OriginalTextSize, Alpha);
+            }
         }
 
         /// <summary>Closing the window leaves the chat room.</summary>
@@ -175,7 +272,7 @@ namespace Client.Main.Controls.UI.Game.Friends
             foreach (var (sender, text, color) in _messages)
             {
                 string full = sender.Length > 0 ? $"{sender}: {text}" : text;
-                foreach (var line in WrapText(full, TextSize, LogLocal.Width - 20))
+                foreach (var line in WrapText(full, Original ? OriginalTextSize : TextSize, Original ? OriginalBox(OriginalLogBox).Width - 4 : LogLocal.Width - 20))
                     _lines.Add((line, color));
             }
         }

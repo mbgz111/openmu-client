@@ -40,6 +40,7 @@ namespace Client.Main.Controls.UI.Game.Gens
         private bool _closeHovered;
         private bool _isDragging;
         private Point _dragOffset;
+        private OriginalGensWindow? _original;
 
         public GensWindow(GensManager gens)
         {
@@ -63,11 +64,35 @@ namespace Client.Main.Controls.UI.Game.Gens
 
         public void Toggle()
         {
+            // With the Original interface the key opens the game's own gens window.
+            if (OriginalGensWindow.Usable && MuGame.Instance?.ActiveScene is { } scene)
+            {
+                if (Visible) Hide();
+                _original ??= new OriginalGensWindow(_gens);
+                if (!ReferenceEquals(_original.Parent, scene))
+                    scene.Controls.Add(_original);
+                if (_original.Visible) _original.Visible = false;
+                else _original.Open();
+                return;
+            }
+
+            if (_original != null) _original.Visible = false;
             if (Visible) Hide();
             else Show(GensType.Undefined);
         }
 
-        private void ShowForNpc(GensType npcGens) => Show(npcGens);
+        private void ShowForNpc(GensType npcGens)
+        {
+            // The game's own gens window only informs: the steward is talked to in the NPC dialog.
+            if (OriginalGensWindow.Usable)
+            {
+                _ = MuGame.Network?.GetCharacterService()?.SendGensRankingRequestAsync();
+                GensNpcDialog.Instance.Open(_gens, npcGens);
+                return;
+            }
+
+            Show(npcGens);
+        }
 
         private void Show(GensType npcGens)
         {
@@ -92,6 +117,7 @@ namespace Client.Main.Controls.UI.Game.Gens
         private void OnResult(string text)
         {
             if (Visible) _message = text;
+            if (OriginalGensWindow.Usable) GensNpcDialog.Instance.StatusText = text;
         }
 
         private Rectangle Translate(Rectangle local)

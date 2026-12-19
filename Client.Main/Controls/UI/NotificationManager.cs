@@ -24,6 +24,14 @@ namespace Client.Main.Controls.UI
         private const float ORIGINAL_NOTICE_FIRST_LINE = 300f / 480f;
         private const float ORIGINAL_NOTICE_LINE_HEIGHT = 13f / 480f;
 
+        // Original interface (hudNotice of the game data): a block of 200 stage pixels of gold lines 12 high,
+        // 16 apart. Where the block stands is read from a screenshot of the game: lowest line at 81 % of the height.
+        private const int ORIGINAL_STYLE_LINES = 12;
+        private const float ORIGINAL_STYLE_LINE_HEIGHT = 16f;
+        private const float ORIGINAL_STYLE_LOWEST_LINE = 0.81f;
+
+        private static bool OriginalStyle => UiThemeManager.CurrentId == UiThemeId.Original;
+
         // ───────────────────────── Constructors ─────────────────────────
         public NotificationManager()
         {
@@ -68,7 +76,7 @@ namespace Client.Main.Controls.UI
 
         private void AddNoticeSlot(string text, Color color, float creationTime)
         {
-            if (_active.Count >= MAX_NOTICES)
+            if (_active.Count >= (OriginalStyle ? ORIGINAL_STYLE_LINES : MAX_NOTICES))
             {
                 var oldest = _active[0];
                 if (Parent != null)
@@ -91,6 +99,16 @@ namespace Client.Main.Controls.UI
         /// </summary>
         private void RecalculateStack()
         {
+            if (OriginalStyle)
+            {
+                // Original interface: the newest line stands lowest and the older ones rise above it.
+                float line = ORIGINAL_STYLE_LINE_HEIGHT * Gfx.GfxMovie.InterfaceScale;
+                float lowest = UiScaler.VirtualSize.Y * ORIGINAL_STYLE_LOWEST_LINE;
+                for (int i = 0; i < _active.Count; i++)
+                    _active[i].SetCenterY(lowest - (_active.Count - 1 - i) * line);
+                return;
+            }
+
             float currentY = _spawnCenter.Y;
             foreach (var note in _active)
             {
