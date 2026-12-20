@@ -425,8 +425,8 @@ float3 ShadeUpgradeStylized(float3 diffuse, float3 light, float3 worldPos, float
     float3 lit = diffuse * light;
     float grey = dot(lit, float3(0.299, 0.587, 0.114));
     lit = lerp(float3(grey, grey, grey), lit, 1.0 + 0.35 * tier);          // more saturated with the level
-    float3 rgb = lit * (1.0 + 0.40 * tier);                                 // brighter with the level
-    rgb += tint * diffuse * (0.35 * tier);                                  // the glow colour soaks into the part
+    float3 rgb = lit * (1.0 + 0.12 * tier);                                 // a little brighter with the level (more made the bare skin look dark)
+    rgb += tint * diffuse * (0.22 * tier);                                  // the glow colour soaks into the part
     float outline = pow(1.0 - facing, 4.0);                                 // thin silhouette line
     rgb += edgeColor * (edge * (0.55 + 1.60 * tier) * pulse);               // light on the edges
     rgb += float3(1.0, 1.0, 1.0) * (outline * 1.4 * tier);                  // white outline
