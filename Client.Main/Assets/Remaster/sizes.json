@@ -190,5 +190,37 @@
  "World1/TileWood01": [
   128,
   128
+ ],
+ "Object1/TileGround03": [
+  128,
+  128
+ ],
+ "Object1/tile_house01": [
+  128,
+  128
+ ],
+ "Object1/tile_ston01": [
+  128,
+  128
+ ],
+ "Object1/tile_ston05": [
+  128,
+  128
+ ],
+ "Object1/tile_ston07": [
+  128,
+  128
+ ],
+ "Object1/tile_windows01": [
+  64,
+  64
+ ],
+ "Object1/tile_space01": [
+  32,
+  32
+ ],
+ "Object1/signboard": [
+  64,
+  32
  ]
 }
