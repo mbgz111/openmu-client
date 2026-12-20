@@ -105,7 +105,7 @@ namespace Client.Main.Controls
 
                     int w = x1 - x0 + 1, h = y1 - y0 + 1;
                     // Only the small beds: lawns and the edges of other areas stay as they are.
-                    if (tiles.Count < 2 || tiles.Count > 16 || Math.Max(w, h) > 8 || Math.Min(w, h) > 3)
+                    if (tiles.Count < 4 || tiles.Count > 16 || Math.Max(w, h) > 8 || Math.Min(w, h) != 2)
                         continue;
 
                     foreach (var t in tiles)
