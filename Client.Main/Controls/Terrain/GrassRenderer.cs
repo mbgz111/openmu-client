@@ -352,6 +352,13 @@ namespace Client.Main.Controls.Terrain
                         continue;
                     }
 
+                    // New style: no grass blades around the Lorencia plaza fountain (tile 141,128).
+                    if (Constants.NEW_MODELS && _worldIndex == 1 &&
+                        (x - 141) * (x - 141) + (y - 128) * (y - 128) < 16)
+                    {
+                        continue;
+                    }
+
                     int textureIndex = mapping.Layer1[index1];
                     if ((uint)textureIndex >= GrassTextureCount ||
                         !GrassTextureIndices.Contains((byte)textureIndex) ||

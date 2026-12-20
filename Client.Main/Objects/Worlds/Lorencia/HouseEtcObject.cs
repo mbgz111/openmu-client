@@ -18,6 +18,15 @@ namespace Client.Main.Objects.Worlds.Lorencia
             var idx = (Type - (ushort)ModelType.HouseEtc01 + 1).ToString().PadLeft(2, '0');
             Model = await BMDLoader.Instance.Prepare($"Object1/HouseEtc{idx}.bmd");
             await base.Load();
+
+            // New style: the four square pillars around the plaza fountain (HouseEtc01, tiles 139-142,126-129)
+            // spoil the round fountain, so they are left out.
+            if (Constants.NEW_MODELS && World is Client.Main.Worlds.LorenciaWorld && Type == (ushort)ModelType.HouseEtc01 &&
+                Microsoft.Xna.Framework.Vector2.Distance(new Microsoft.Xna.Framework.Vector2(Position.X, Position.Y),
+                    new Microsoft.Xna.Framework.Vector2(141.5f * Constants.TERRAIN_SCALE, 128.5f * Constants.TERRAIN_SCALE)) < 4f * Constants.TERRAIN_SCALE)
+            {
+                Hidden = true;
+            }
         }
 
     }
