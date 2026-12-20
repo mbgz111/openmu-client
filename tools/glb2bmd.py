@@ -21,6 +21,12 @@ water_name = None
 if '--water' in sys.argv:
     water_name = sys.argv[sys.argv.index('--water') + 1]
     args.remove(water_name)
+plants = None
+if '--plants' in sys.argv:
+    i = sys.argv.index('--plants')
+    plants = sys.argv[i + 1:i + 5]          # texture_name.jpg, half length, half width (glb units), count
+    for a in plants:
+        args.remove(a)
 src, out_bmd, out_tex, tex_name, scale = args[0], args[1], args[2], args[3], float(args[4])
 up = args[5] if len(args) > 5 else 'z'
 turn = np.radians(float(args[6])) if len(args) > 6 else 0.0
@@ -63,6 +69,15 @@ if water_name:
     wuv = np.stack([angle / (2 * np.pi) * 3.0, (height - wv[:, 2]) / height * 2.5 + radius / height * 1.5], axis=1)
     meshes.append((wv, wn, wuv.astype(np.float32), remap[wf], water_name))
     print('water faces', len(wf), 'of', len(f))
+
+if plants:
+    import plants_mesh
+    pname, hx, hy, count = plants[0], float(plants[1]) * scale, float(plants[2]) * scale, int(plants[3])
+    inside = (np.abs(v[:, 0]) < hx * 0.8) & (np.abs(v[:, 1]) < hy * 0.8)
+    floor = float(np.median(v[inside, 2])) if inside.any() else 0.0
+    pv, pn, puv, pf = plants_mesh.build(hx, hy, floor, count, scale)
+    meshes.append((pv, pn, puv, pf, pname))
+    print('plants', count, 'floor', floor)
 
 for mv, _, _, mf, _ in meshes:
     assert len(mv) < 32767 and len(mf) < 32767, (len(mv), len(mf))
@@ -118,6 +133,9 @@ def water_texture(path, size=256, seed=7):
     im = Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))
     im.save(path, quality=92)
 
+
+if plants:
+    plants_mesh.texture().save(out_tex.replace(tex_name.rsplit('.', 1)[0], plants[0].rsplit('.', 1)[0]), lossless=True)
 
 if water_name:
     water_texture(out_tex.replace(tex_name.rsplit('.', 1)[0], water_name.rsplit('.', 1)[0]))
