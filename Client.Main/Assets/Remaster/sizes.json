@@ -222,5 +222,9 @@
  "Object1/signboard": [
   64,
   32
+ ],
+ "Effect/Fire01.jpg": [
+  256,
+  64
  ]
 }
