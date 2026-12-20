@@ -656,6 +656,8 @@ namespace Client.Main.Controls
                 }
             }
 
+            AddWorldObjects(tasks);
+
             // tasks.Add(Container.Load());
             await Task.WhenAll(tasks);
 
@@ -695,6 +697,11 @@ namespace Client.Main.Controls
         public override void AfterLoad()
         {
             base.AfterLoad();
+        }
+
+        /// <summary>Lets a world add objects of its own after the ones of the map file (their Load goes in tasks).</summary>
+        protected virtual void AddWorldObjects(List<Task> tasks)
+        {
         }
 
         /// <summary>

@@ -46,6 +46,77 @@ namespace Client.Main.Controls
         public int LastFrameActiveDynamicLights => _lightManager?.LastFrameActiveCount ?? 0;
         public int LastFrameVisibleDynamicLights => _lightManager?.LastFrameVisibleCount ?? 0;
         public int LastUploadedDynamicLights => _renderer?.LastUploadedDynamicLights ?? 0;
+        /// <summary>
+        /// New style, Lorencia only: the small square grass beds of the town, found in the terrain and paved over,
+        /// so the world can put a rounded flower bed model on each (LorenciaWorld). Tiles: X, Y of the first corner,
+        /// width and height.
+        /// </summary>
+        public IReadOnlyList<Rectangle> FlowerBeds { get; private set; } = Array.Empty<Rectangle>();
+
+        private static List<Rectangle> ReplaceLorenciaFlowerBeds(TerrainData data)
+        {
+            var beds = new List<Rectangle>();
+            var layer1 = data.Mapping.Layer1;
+            var alpha = data.Mapping.Alpha;
+            if (layer1 == null || alpha == null)
+                return beds;
+
+            const int size = Constants.TERRAIN_SIZE;
+            const int minX = 112, maxX = 156, minY = 115, maxY = 150; // inside the town walls
+            const byte grass = 0, paving = 3;                       // TileGrass01, TileGround02
+            bool IsBed(int x, int y) =>
+                x >= minX && x <= maxX && y >= minY && y <= maxY &&
+                layer1[y * size + x] == grass && alpha[y * size + x] == 0;
+
+            var seen = new bool[size * size];
+            var stack = new Stack<Point>();
+            var tiles = new List<Point>();
+            for (int y = minY; y <= maxY; y++)
+            {
+                for (int x = minX; x <= maxX; x++)
+                {
+                    if (seen[y * size + x] || !IsBed(x, y))
+                        continue;
+
+                    tiles.Clear();
+                    stack.Push(new Point(x, y));
+                    seen[y * size + x] = true;
+                    while (stack.Count > 0)
+                    {
+                        var p = stack.Pop();
+                        tiles.Add(p);
+                        foreach (var d in new[] { new Point(1, 0), new Point(-1, 0), new Point(0, 1), new Point(0, -1) })
+                        {
+                            int nx = p.X + d.X, ny = p.Y + d.Y;
+                            if (IsBed(nx, ny) && !seen[ny * size + nx])
+                            {
+                                seen[ny * size + nx] = true;
+                                stack.Push(new Point(nx, ny));
+                            }
+                        }
+                    }
+
+                    int x0 = int.MaxValue, y0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue;
+                    foreach (var t in tiles)
+                    {
+                        x0 = Math.Min(x0, t.X); y0 = Math.Min(y0, t.Y);
+                        x1 = Math.Max(x1, t.X); y1 = Math.Max(y1, t.Y);
+                    }
+
+                    int w = x1 - x0 + 1, h = y1 - y0 + 1;
+                    // Only the small beds: lawns and the edges of other areas stay as they are.
+                    if (tiles.Count < 2 || tiles.Count > 16 || Math.Max(w, h) > 8 || Math.Min(w, h) > 3)
+                        continue;
+
+                    foreach (var t in tiles)
+                        layer1[t.Y * size + t.X] = paving;
+                    beds.Add(new Rectangle(x0, y0, w, h));
+                }
+            }
+
+            return beds;
+        }
+
         public Texture2D HeightMapTexture => _data?.HeightMapTexture;
 
         public Texture2D GetWaterAnimationFrame(int frame)
@@ -209,6 +280,9 @@ namespace Client.Main.Controls
                 Status = Models.GameControlStatus.Error;
                 return;
             }
+
+            if (Constants.NEW_MODELS && Constants.REMASTERED_TEXTURES && WorldIndex == 1)
+                FlowerBeds = ReplaceLorenciaFlowerBeds(_data);
 
             // Initialize sub-systems in order of dependency
             _lightManager = new TerrainLightManager(_data, this);

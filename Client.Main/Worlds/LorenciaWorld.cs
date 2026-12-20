@@ -86,6 +86,16 @@ namespace Client.Main.Worlds
             base.AfterLoad();
         }
 
+        protected override void AddWorldObjects(System.Collections.Generic.List<Task> tasks)
+        {
+            foreach (var bed in Terrain.FlowerBeds)
+            {
+                var obj = new FlowerBedObject { Tiles = bed };
+                Objects.Add(obj);
+                tasks.Add(obj.Load());
+            }
+        }
+
         protected override void CreateMapTileObjects()
         {
             base.CreateMapTileObjects();

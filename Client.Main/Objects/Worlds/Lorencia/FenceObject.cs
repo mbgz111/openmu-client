@@ -26,6 +26,20 @@ namespace Client.Main.Objects.Worlds.Lorencia
             {
                 Hidden = true;
             }
+
+            // The frames of the square grass beds go with them (FlowerBedObject takes their place).
+            if (!Hidden && World is Client.Main.Worlds.LorenciaWorld)
+            {
+                int tx = (int)(Position.X / Constants.TERRAIN_SCALE), ty = (int)(Position.Y / Constants.TERRAIN_SCALE);
+                foreach (var bed in World.Terrain.FlowerBeds)
+                {
+                    if (tx >= bed.X - 1 && tx <= bed.Right && ty >= bed.Y - 1 && ty <= bed.Bottom)
+                    {
+                        Hidden = true;
+                        break;
+                    }
+                }
+            }
         }
 
         public override void Draw(GameTime gameTime)
