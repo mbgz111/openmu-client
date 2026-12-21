@@ -226,5 +226,21 @@
  "Effect/Fire01.jpg": [
   256,
   64
+ ],
+ "World1/TileGrass01.jpg": [
+  256,
+  256
+ ],
+ "World1/TileGrass02.jpg": [
+  128,
+  128
+ ],
+ "World1/TileGrass01.tga": [
+  256,
+  64
+ ],
+ "World1/leaf01.tga": [
+  16,
+  16
  ]
 }
