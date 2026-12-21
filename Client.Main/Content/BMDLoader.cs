@@ -467,6 +467,16 @@ namespace Client.Main.Content
                     return embeddedModelTask;
                 }
 
+                // New style: a Lorencia object (Object1/<name>.bmd) remade in the painted style and shipped as
+                // Assets/NewModels/Lorencia/<name>.bmd (textures in Assets/Remaster/Lorencia) is used in its place.
+                if (Constants.NEW_MODELS && Constants.REMASTERED_TEXTURES &&
+                    normalizedPath.StartsWith("Object1/", StringComparison.OrdinalIgnoreCase))
+                {
+                    string remade = NewModelPrefix + "Lorencia/" + normalizedPath["Object1/".Length..];
+                    if (typeof(BMDLoader).Assembly.GetManifestResourceInfo(remade) != null)
+                        normalizedPath = remade;
+                }
+
                 // New models shipped inside the client (Assets/NewModels), with their textures in Assets/Remaster.
                 if (normalizedPath.StartsWith(NewModelPrefix, StringComparison.OrdinalIgnoreCase))
                 {

@@ -24,8 +24,9 @@ if '--water' in sys.argv:
 fit = None
 if '--fit' in sys.argv:
     i = sys.argv.index('--fit')
-    fit = [float(a) for a in sys.argv[i + 1:i + 6]]   # x, y, z stretch, then x, y offset (MU units, after scale)
-    for a in sys.argv[i + 1:i + 6]:
+    k = 7 if len(sys.argv) > i + 6 and sys.argv[i + 6].lstrip('-').replace('.', '', 1).isdigit() else 6
+    fit = [float(a) for a in sys.argv[i + 1:i + k]]   # x, y, z stretch, x, y [, z] offset (MU units, after scale)
+    for a in sys.argv[i + 1:i + k]:
         args.remove(a)
 plants = None
 if '--plants' in sys.argv:
@@ -54,6 +55,8 @@ if fit:
     n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
     v[:, 0] += fit[3]
     v[:, 1] += fit[4]
+    if len(fit) > 5:
+        v[:, 2] += fit[5]
 uv = np.asarray(m.visual.uv, dtype=np.float32)
 uv = np.stack([uv[:, 0], 1.0 - uv[:, 1]], axis=1)   # trimesh flips V on load, MU reads it from the top
 f = np.asarray(m.faces)

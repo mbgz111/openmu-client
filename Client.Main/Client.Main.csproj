@@ -87,7 +87,7 @@
     </EmbeddedResource>
     <!-- New models made outside the game (tools: glb2bmd), loaded by BMDLoader for paths under "NewModels/". -->
     <EmbeddedResource Include="Assets\NewModels\**\*.bmd">
-      <LogicalName>NewModels/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+      <LogicalName>NewModels/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="Assets\Remaster\**\*">
       <LogicalName>Remaster/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
