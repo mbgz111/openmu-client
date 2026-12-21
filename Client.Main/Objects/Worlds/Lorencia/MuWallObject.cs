@@ -22,7 +22,16 @@ namespace Client.Main.Objects.Worlds.Lorencia
         public override async Task Load()
         {
             var idx = (Type - (ushort)ModelType.MuWall01 + 1).ToString().PadLeft(2, '0');
-            Model = await BMDLoader.Instance.Prepare($"Object1/StoneMuWall{idx}.bmd");
+            // New style: the town wall pieces become the painted wall (rounded battlements), tower and corner made on
+            // the PC (Assets/NewModels/City*). The gate (StoneMuWall01) stays original for now.
+            if (Constants.NEW_MODELS && Constants.REMASTERED_TEXTURES && World is Client.Main.Worlds.LorenciaWorld)
+            {
+                string name = idx switch { "02" => "CityTower.bmd", "03" => "CityWall3.bmd", "04" => "CityWallCorner.bmd", _ => null };
+                if (name != null)
+                    Model = await BMDLoader.Instance.Prepare(BMDLoader.NewModelPrefix + name);
+            }
+
+            Model ??= await BMDLoader.Instance.Prepare($"Object1/StoneMuWall{idx}.bmd");
             await base.Load();
         }
     }
