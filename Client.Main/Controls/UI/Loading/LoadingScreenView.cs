@@ -96,6 +96,102 @@ namespace Client.Main.Controls.UI.Loading
             _shownProgress = 0f;
             _progress = 0f;
             _firstTip = (_firstTip + 1) % LoadingArt.Tips.Count;
+            _originalVariant = Random.Shared.Next(OriginalVariants);
+        }
+
+        // --- Original interface: the game's own loading picture ---------------------------------------------
+
+        // Data/Interface/LSBg0N_1..4: a picture of 800x600 in four pieces (two of 400x512 above two of 400x88),
+        // with the game's "Now Loading..." painted in its lower right corner.
+        private const int OriginalVariants = 2;
+        private static readonly Rectangle[] OriginalPieces =
+        {
+            new(0, 0, 400, 512), new(400, 0, 400, 512), new(0, 512, 400, 88), new(400, 512, 400, 88),
+        };
+
+        private static readonly Task<Texture2D>[][] s_originalTiles = new Task<Texture2D>[OriginalVariants][];
+        private static readonly float[] s_originalRetryAt = new float[OriginalVariants];
+        private static float s_originalClock;
+        private int _originalVariant = Random.Shared.Next(OriginalVariants);
+
+        /// <summary>The four pieces of the picture, or null while they are not there (other interface, data still missing).</summary>
+        private Texture2D[] OriginalTiles(float dt)
+        {
+            if (UiThemeManager.CurrentId != UiThemeId.Original)
+                return null;
+
+            s_originalClock += dt;
+            Task<Texture2D>[] tasks = s_originalTiles[_originalVariant];
+            if (tasks == null)
+            {
+                if (s_originalClock < s_originalRetryAt[_originalVariant])
+                    return null;
+                tasks = new Task<Texture2D>[OriginalPieces.Length];
+                for (int i = 0; i < tasks.Length; i++)
+                    tasks[i] = LoadOriginalTile($"Interface/LSBg0{_originalVariant + 1}_{i + 1}.jpg");
+                s_originalTiles[_originalVariant] = tasks;
+            }
+
+            var tiles = new Texture2D[tasks.Length];
+            for (int i = 0; i < tasks.Length; i++)
+            {
+                if (!tasks[i].IsCompleted)
+                    return null;
+                tiles[i] = tasks[i].Result;
+                if (tiles[i] == null)
+                {
+                    // The game data may still be on its way (first start): ask again in a while.
+                    s_originalTiles[_originalVariant] = null;
+                    s_originalRetryAt[_originalVariant] = s_originalClock + 3f;
+                    return null;
+                }
+            }
+
+            return tiles;
+        }
+
+        private static async Task<Texture2D> LoadOriginalTile(string path)
+        {
+            try
+            {
+                return await Client.Main.Content.TextureLoader.Instance.PrepareAndGetTexture(path);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void DrawOriginal(SpriteBatch sb, Point screen, Texture2D[] tiles, float intro)
+        {
+            Texture2D pixel = GraphicsManager.Instance.Pixel;
+            sb.Draw(pixel, new Rectangle(0, 0, screen.X, screen.Y), Color.Black);
+
+            // The whole picture, as high as the screen and not stretched; the sides stay black on a wide screen.
+            float scale = MathF.Min(screen.X / 800f, screen.Y / 600f);
+            float left = (screen.X - 800f * scale) * 0.5f;
+            float top = (screen.Y - 600f * scale) * 0.5f;
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                Rectangle piece = OriginalPieces[i];
+                int x0 = (int)MathF.Round(left + piece.X * scale), x1 = (int)MathF.Round(left + piece.Right * scale);
+                int y0 = (int)MathF.Round(top + piece.Y * scale), y1 = (int)MathF.Round(top + piece.Bottom * scale);
+                sb.Draw(tiles[i], new Rectangle(x0, y0, x1 - x0, y1 - y0), piece with { X = 0, Y = 0 }, Color.White);
+            }
+
+            // What is being loaded, small, under the picture's own "Now Loading...".
+            const float size = 12f * Gfx.GfxMovie.InterfaceScale * 0.86f;
+            string line = MathF.Round(_shownProgress * 100f) + "%";
+            if (!string.IsNullOrEmpty(StatusText))
+                line = StatusText + "  " + line;
+            if (ShowStats && !string.IsNullOrEmpty(SizeText))
+                line += "  " + SizeText + (string.IsNullOrEmpty(SpeedText) ? string.Empty : "  " + SpeedText) + (string.IsNullOrEmpty(EtaText) ? string.Empty : "  " + EtaText);
+            Vector2 measured = Game.Inventory.PlayerShopUi.Measure(line, size);
+            var position = new Vector2(left + 800f * scale - measured.X - 24f * scale, top + 600f * scale - measured.Y - 8f * scale);
+            Game.Inventory.PlayerShopUi.DrawText(sb, line, position, new Color(198, 198, 198), size);
+
+            if (intro < 1f)
+                sb.Draw(pixel, new Rectangle(0, 0, screen.X, screen.Y), Color.Black * (1f - intro));
         }
 
         public override void Draw(GameTime gameTime)
@@ -115,6 +211,12 @@ namespace Client.Main.Controls.UI.Loading
 
             Point screen = UiScaler.VirtualSize;
             float intro = MathHelper.Clamp(_time / FadeSeconds, 0f, 1f);
+
+            if (OriginalTiles(dt) is { } originalTiles)
+            {
+                DrawOriginal(sb, screen, originalTiles, intro);
+                return;
+            }
 
             DrawBackdrop(sb, screen, dt);
             DrawVignette(sb, screen);

@@ -181,12 +181,16 @@ namespace Client.Main.Scenes
             hotkeys.OnKeyPressed(Keys.V, ToggleInventory, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.C, ToggleCharacterInfo, when: WhenCharacterInfoToggle);
             hotkeys.OnKeyPressed(Keys.M, ToggleMoveCommand, when: WhenMoveCommandToggle);
+            hotkeys.OnKeyPressed(Keys.A, ToggleMasterTree, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.G, ToggleGuildWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.F, ToggleFriendWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.T, ToggleQuestJournal, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.N, ToggleGensWindow, when: WhenNotUiInput);
+            hotkeys.OnKeyPressed(Keys.F1, ToggleHelp, when: WhenNotUiInput);
+            hotkeys.OnKeyPressed(Keys.D, ToggleCommandWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.Home, ToggleMuHelperWindow, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.X, ToggleCashShop, when: WhenNotUiInput);
+            hotkeys.OnKeyPressed(Keys.O, OpenOptions, when: WhenNotUiInput);
             hotkeys.OnKeyPressed(Keys.Tab, ToggleMiniMap, when: WhenMiniMapToggle);
             hotkeys.OnKeyPressed(Keys.Enter, OpenChatInput, when: WhenNotUiInput);
         }
@@ -241,6 +245,23 @@ namespace Client.Main.Scenes
             _pauseMenu.BringToFront();
         }
 
+        private void OpenOptions(HotkeyContext context)
+        {
+            // Original interface: O is the game's own option window, Shift+O the settings of this client in the same look.
+            bool shift = context.Keyboard.IsKeyDown(Keys.LeftShift) || context.Keyboard.IsKeyDown(Keys.RightShift);
+            if (!shift && OriginalOptionsWindow.Usable)
+            {
+                OriginalOptionsWindow.Toggle(_scene);
+                return;
+            }
+
+            if (shift && OriginalGraphicsWindow.Toggle(_scene))
+                return;
+
+            if (_pauseMenu != null && !_pauseMenu.Visible)
+                _pauseMenu.OpenOnSettings();
+        }
+
         private void ToggleInventory(HotkeyContext context)
         {
             bool wasVisible = _inventoryControl.Visible;
@@ -256,6 +277,16 @@ namespace Client.Main.Scenes
             if (!wasVisible)
             {
                 SoundController.Instance.PlayBuffer("Sound/iCreateWindow.wav");
+            }
+        }
+
+        /// <summary>The game's key for the master skill tree; only a master class has one.</summary>
+        private void ToggleMasterTree(HotkeyContext context)
+        {
+            if (MuGame.Network?.GetCharacterState() is { } state
+                && Client.Main.Controls.UI.Game.Skills.OriginalMasterSkillTree.IsMasterClass(state.Class))
+            {
+                _scene.ToggleOriginalMasterTree();
             }
         }
 
@@ -292,6 +323,17 @@ namespace Client.Main.Scenes
             _scene.QuestJournal?.Toggle();
         }
 
+        private void ToggleHelp(HotkeyContext context)
+        {
+            // Shift+F1 belongs to the graphics switches.
+            if (context.Keyboard.IsKeyDown(Keys.LeftShift) || context.Keyboard.IsKeyDown(Keys.RightShift))
+                return;
+            OriginalHelpWindow.Toggle(_scene);
+        }
+
+        /// <summary>The command window of the game (Original interface only).</summary>
+        private void ToggleCommandWindow(HotkeyContext context) => OriginalCommandWindow.Toggle(_scene);
+
         private void ToggleGensWindow(HotkeyContext context)
         {
             _scene.GensInfo?.Toggle();
@@ -299,7 +341,7 @@ namespace Client.Main.Scenes
 
         private void ToggleMuHelperWindow(HotkeyContext context)
         {
-            _scene.MuHelper?.Window.Toggle();
+            _scene.MuHelper?.ToggleWindow();
         }
 
         private void ToggleCashShop(HotkeyContext context)

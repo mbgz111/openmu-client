@@ -69,7 +69,11 @@ namespace Client.Main.Controls.UI.Game.Guild
             Margin = new Margin { Right = 10 };
             Visible = false;
             _guilds.GuildInfoChanged += OnGuildChanged;
+            OriginalWindow = new OriginalGuildInfoWindow(guilds, state);
         }
+
+        /// <summary>The window of the game data, shown instead of this one with the Original interface.</summary>
+        internal OriginalGuildInfoWindow OriginalWindow { get; }
 
         public override void Dispose()
         {
@@ -91,6 +95,13 @@ namespace Client.Main.Controls.UI.Game.Guild
 
         public void Show()
         {
+            if (OriginalGuildInfoWindow.Usable)
+            {
+                Visible = false;
+                OriginalWindow.Show();
+                return;
+            }
+
             _scroll = 0;
             _selectedMember = null;
             _selectedAlliance = null;
@@ -103,13 +114,14 @@ namespace Client.Main.Controls.UI.Game.Guild
 
         public void Hide()
         {
+            OriginalWindow.Hide();
             _isDragging = false;
             Visible = false;
         }
 
         public void Toggle()
         {
-            if (Visible) Hide();
+            if (Visible || OriginalWindow.Visible) Hide();
             else Show();
         }
 

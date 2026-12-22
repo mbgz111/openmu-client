@@ -7,6 +7,7 @@ using Client.Data.BMD;
 using Client.Main.Content;
 using Client.Main.Controllers;
 using Client.Main.Controls.UI.Common;
+using Client.Main.Controls.UI.Gfx;
 using Client.Main.Controls.UI.Ornate;
 using Client.Main.Core.Client;
 using Client.Main.Core.Utilities;
@@ -52,6 +53,10 @@ namespace Client.Main.Controls.UI.Game.Skills
         private bool _opening;
         private float _openElapsed;
 
+        // The list made of the bar's own skill tiles (Original interface); created the first time it is needed.
+        private OriginalSkillList? _original;
+        private bool _showsOriginal;
+
         /// <summary>Fired when a skill is picked.</summary>
         public event Action<SkillEntryState>? SkillSelected;
 
@@ -84,6 +89,10 @@ namespace Client.Main.Controls.UI.Game.Skills
                 .OrderBy(s => SkillDatabase.GetSkillName(s.SkillId))
                 .ThenBy(s => s.SkillId));
 
+            if (OpenOriginal())
+                return;
+
+            Align = ControlAlign.HorizontalCenter | ControlAlign.VerticalCenter;
             int rows = Math.Max(1, (int)Math.Ceiling(_skills.Count / (float)Columns));
             int maxGridHeight = Math.Max(200, UiScaler.VirtualSize.Y - 200 - HeaderHeight - FooterHeight);
             _slotSize = MaxSlotSize;
@@ -118,6 +127,47 @@ namespace Client.Main.Controls.UI.Game.Skills
             _openElapsed = 0f;
             Alpha = 0f;
             Offset = new Point(0, OpenOffsetY);
+        }
+
+        /// <summary>
+        /// Original interface: the skills stand in rows of the bar's own tiles right above the skill slots of the
+        /// bar. Returns false when the older panel has to be shown.
+        /// </summary>
+        private bool OpenOriginal()
+        {
+            _showsOriginal = OriginalSkillList.Usable;
+            if (_original != null)
+                _original.Visible = _showsOriginal;
+            if (!_showsOriginal)
+                return false;
+
+            if (_original == null)
+            {
+                _original = new OriginalSkillList();
+                Controls.Add(_original);
+            }
+
+            Point stage = _original.SetSkills(_skills);
+            _original.Current = _selectedSkillId;
+            float scale = GfxMovie.InterfaceScale;
+            ControlSize = ViewSize = new Point((int)MathF.Ceiling(stage.X * scale), (int)MathF.Ceiling(stage.Y * scale));
+
+            // Stage of the bar file: its art starts 456.5 left of the middle of the screen and is 102 high; the
+            // five skill slots span 476..630. The list ends where the art of the bar begins.
+            Point screen = UiScaler.VirtualSize;
+            Align = ControlAlign.None;
+            X = (int)MathF.Round(screen.X * 0.5f + (553f - 456.5f - stage.X * 0.5f) * scale);
+            Y = (int)MathF.Round(screen.Y + (24f - 102f - stage.Y) * scale);
+            X = Math.Clamp(X, 0, Math.Max(0, screen.X - ViewSize.X));
+
+            _slotRects.Clear();
+            _hovered = -1;
+            _opening = false;
+            Alpha = 1f;
+            Offset = Point.Zero;
+            Visible = true;
+            BringToFront();
+            return true;
         }
 
         /// <summary>Closes the panel.</summary>
@@ -156,8 +206,8 @@ namespace Client.Main.Controls.UI.Game.Skills
 
             Point mouse = MuGame.Instance.UiMouseState.Position;
             Point hit = PointerForHitTest(mouse);
-            _closeHovered = CloseRect.Contains(hit);
-            _hovered = -1;
+            _closeHovered = !_showsOriginal && CloseRect.Contains(hit);
+            _hovered = _showsOriginal && _original != null ? _original.HoveredIndex : -1;
             for (int i = 0; i < _slotRects.Count; i++)
             {
                 if (At(_slotRects[i]).Contains(hit))
@@ -205,6 +255,12 @@ namespace Client.Main.Controls.UI.Game.Skills
             SpriteBatch sb = GraphicsManager.Instance.Sprite;
             if (sb == null)
                 return;
+
+            if (_showsOriginal && _original != null)
+            {
+                DrawOriginal(sb, gameTime);
+                return;
+            }
 
             float alpha = Alpha;
             Rectangle frame = DisplayRectangle;
@@ -276,6 +332,19 @@ namespace Client.Main.Controls.UI.Game.Skills
             int w = Math.Max(1, (int)MathF.Round(SkillIconAtlas.IconWidth * scale));
             int h = Math.Max(1, (int)MathF.Round(SkillIconAtlas.IconHeight * scale));
             sb.Draw(texture, new Rectangle(dest.Center.X - w / 2, dest.Center.Y - h / 2, w, h), frame.SourceRectangle, tint * alpha);
+        }
+
+        private void DrawOriginal(SpriteBatch sb, GameTime gameTime)
+        {
+            _original!.Draw(gameTime);
+            if (_hovered < 0 || _hovered >= _skills.Count)
+                return;
+
+            SkillEntryState skill = _skills[_hovered];
+
+            // Beside the list, so that the box covers neither the other skills nor the bar.
+            using var scope = Game.Inventory.PlayerShopUi.BeginUiBatch();
+            OriginalSkillTip.Draw(sb, skill, HotbarKeyOf?.Invoke(skill.SkillId), DisplayRectangle);
         }
 
         private void DrawDetail(SpriteBatch sb, Rectangle area, SkillEntryState? skill, float alpha)

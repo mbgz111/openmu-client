@@ -226,6 +226,7 @@ namespace Client.Main.Controls.Terrain
         public float DistortionAmplitude { get; set; } = 0f;
         public float DistortionFrequency { get; set; } = 0f;
         public float AmbientLight { get; set; } = 0.25f;
+        private const float EvenLightLevel = 225f;
         public short WorldIndex { get; set; }
         internal DeviasSnowRenderer Snow { get; set; }
         public bool PreferIndexBatching { get; set; }
@@ -452,6 +453,11 @@ namespace Client.Main.Controls.Terrain
                     float r = MathF.Min(c.R + ambient, 255f);
                     float g = MathF.Min(c.G + ambient, 255f);
                     float b = MathF.Min(c.B + ambient, 255f);
+                    // Painted style: the baked light map keeps its shapes but loses its deep dark patches.
+                    float even = Constants.TERRAIN_LIGHT_EVENNESS;
+                    r += (EvenLightLevel - r) * even;
+                    g += (EvenLightLevel - g) * even;
+                    b += (EvenLightLevel - b) * even;
                     _cachedVertexBaseLights[i] = new Color((byte)r, (byte)g, (byte)b, (byte)255);
                 }
 
@@ -1339,13 +1345,14 @@ namespace Client.Main.Controls.Terrain
             effect.Parameters["AmbientLight"]?.SetValue(new Vector3(ambientValue));
             // GlobalLightMultiplier dims vertex color lighting for day-night cycle
             effect.Parameters["GlobalLightMultiplier"]?.SetValue(SunCycleManager.AmbientMultiplier);
+            effect.Parameters["GlobalLightTint"]?.SetValue(SunCycleManager.AmbientTint);
             Vector3 sunDir = GraphicsManager.Instance.ShadowMapRenderer?.LightDirection ?? Constants.SUN_DIRECTION;
             if (sunDir.LengthSquared() < 0.0001f)
                 sunDir = new Vector3(1f, 0f, -0.6f);
             sunDir = Vector3.Normalize(sunDir);
             bool sunEnabled = Constants.SUN_ENABLED;
             effect.Parameters["SunDirection"]?.SetValue(sunDir);
-            effect.Parameters["SunColor"]?.SetValue(new Vector3(1f, 0.95f, 0.85f));
+            effect.Parameters["SunColor"]?.SetValue(SunCycleManager.LightColor);
             effect.Parameters["SunStrength"]?.SetValue(sunEnabled ? SunCycleManager.GetEffectiveSunStrength() : 0f);
             effect.Parameters["ShadowStrength"]?.SetValue(sunEnabled ? SunCycleManager.GetEffectiveShadowStrength() : 0f);
 

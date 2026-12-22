@@ -50,6 +50,7 @@ namespace Client.Main.Controls.UI.Game.Quest
         private bool _cancelHovered;
         private bool _isDragging;
         private Point _dragOffset;
+        private OriginalQuestWindow? _original;
 
         public QuestJournalWindow(QuestLog log)
         {
@@ -88,12 +89,24 @@ namespace Client.Main.Controls.UI.Game.Quest
 
         public void Toggle()
         {
-            if (Visible) Hide();
+            if (Visible || _original?.Visible == true) Hide();
             else Show();
         }
 
+        /// <summary>With the Original interface the quests show in the game's own quest window.</summary>
         public void Show()
         {
+            if (OriginalQuestWindow.Usable && MuGame.Instance?.ActiveScene is { } scene)
+            {
+                Visible = false;
+                _original ??= new OriginalQuestWindow(_log);
+                if (!ReferenceEquals(_original.Parent, scene))
+                    scene.Controls.Add(_original);
+                _original.Open();
+                return;
+            }
+
+            _original?.Close();
             Visible = true;
             BringToFront();
             _ = MuGame.Network?.GetCharacterService()?.SendActiveQuestListRequestAsync();
@@ -101,6 +114,7 @@ namespace Client.Main.Controls.UI.Game.Quest
 
         public void Hide()
         {
+            _original?.Close();
             _isDragging = false;
             Visible = false;
         }

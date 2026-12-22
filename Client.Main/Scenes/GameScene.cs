@@ -109,6 +109,7 @@ namespace Client.Main.Scenes
         private GameSceneSkillController _skillController;
         private GameSceneNotificationController _notificationController;
         private GameScenePlayerMenuController _playerMenuController;
+        internal GameScenePlayerMenuController PlayerMenuController => _playerMenuController;
         private GameSceneHotkeys _hotkeys;
         private GameSceneScopeImportController _scopeImportController;
         private GameSceneObjectEditorController _objectEditorController;
@@ -120,6 +121,7 @@ namespace Client.Main.Scenes
         private Task _firstPresentedFramePreparationTask;
         private LoadingScreenControl _initialLoadingScreen;
         private bool _sceneShellInitialized;
+        private bool _worldLoadErrorReported;
         private Action _pendingWorldActivation;
         private TaskCompletionSource<bool> _pendingWorldActivationCompletion;
         private bool _pendingWorldActivationScheduled;
@@ -139,6 +141,28 @@ namespace Client.Main.Scenes
         internal GameSceneSkillController SkillController => _skillController;
         internal Controls.UI.Game.Skills.MasterSkillTreeControl MasteryTree => _masteryTree;
         internal MasteryTreeControl ClassicMasteryTree => _classicMasteryTree;
+
+        private Controls.UI.Game.Skills.OriginalMasterSkillTree _originalMasterTree;
+
+        /// <summary>
+        /// Opens or closes the game's own master skill tree. Returns false when the Original interface is not
+        /// active or the game data lacks the window, so the caller opens the tree of the other themes.
+        /// </summary>
+        internal bool ToggleOriginalMasterTree()
+        {
+            if (!Client.Main.Controls.UI.Game.Skills.OriginalMasterSkillTree.Usable)
+                return false;
+
+            if (_originalMasterTree == null)
+            {
+                _originalMasterTree = new Client.Main.Controls.UI.Game.Skills.OriginalMasterSkillTree(MuGame.Network.GetCharacterState());
+                Controls.Add(_originalMasterTree);
+                _ = _originalMasterTree.Initialize();
+            }
+
+            _originalMasterTree.Toggle();
+            return true;
+        }
 
         public override bool CanRenderWhileInitializing => true;
 
@@ -354,11 +378,14 @@ namespace Client.Main.Scenes
             _guildManager = MuGame.Network.GetGuildManager();
             GuildInfo = new GuildInfoWindow(_guildManager, MuGame.Network.GetCharacterState());
             Controls.Add(GuildInfo);
+            Controls.Add(GuildInfo.OriginalWindow);
             GuildCreate = new GuildCreateWindow();
             Controls.Add(GuildCreate);
+            Controls.Add(GuildCreate.OriginalWindow);
             var friendManager = MuGame.Network.GetFriendManager();
             FriendList = new FriendListWindow(friendManager);
             Controls.Add(FriendList);
+            Controls.Add(FriendList.OriginalWindow);
             if (MuGame.Network.TargetVersion == TargetProtocolVersion.Season6)
             {
                 QuestJournal = new QuestJournalWindow(MuGame.Network.GetQuestLog());
@@ -367,6 +394,7 @@ namespace Client.Main.Scenes
                 Controls.Add(GensInfo);
                 CashShopWindow = new CashShopWindow(MuGame.Network.GetCashShopManager());
                 Controls.Add(CashShopWindow);
+                Controls.Add(CashShopWindow.OriginalWindow);
                 MuHelper = new GameSceneMuHelperController(this);
             }
             LetterRead = new LetterReadWindow(friendManager);
@@ -396,6 +424,11 @@ namespace Client.Main.Scenes
             Controls.Add(_miniMap);
             _partyPanel = new PartyPanelControl();
             Controls.Add(_partyPanel);
+            Controls.Add(new OriginalPartyFrame());
+            Controls.Add(new Client.Main.Controls.UI.Game.Hud.OriginalPetFrame());
+            Controls.Add(new Client.Main.Controls.UI.Game.Hud.OriginalQuestSummary());
+            Controls.Add(new Client.Main.Controls.UI.Game.Hud.OriginalIllusionTempleInfo());
+            Controls.Add(new Client.Main.Controls.UI.Game.Hud.OriginalIllusionTempleScore());
 
             _fpsLabel = new LabelControl
             {
@@ -1117,6 +1150,17 @@ namespace Client.Main.Scenes
                 var loading = _mapController?.LoadingScreen;
                 _loadingView.Progress = loading?.Progress ?? 0f;
                 _loadingView.StatusText = loading?.Message ?? "Loading...";
+                if (World?.Status == GameControlStatus.Error && loading == null)
+                {
+                    // The world could not be loaded: say so instead of a loading screen that never ends.
+                    _loadingView.StatusText = "The map could not be loaded. Please restart the game.";
+                    if (!_worldLoadErrorReported)
+                    {
+                        _worldLoadErrorReported = true;
+                        _logger?.LogError(World.InitializationError, "World {World} failed to load.", World.GetType().Name);
+                        Console.WriteLine($"[GameScene] World {World.GetType().Name} failed to load: {World.InitializationError}");
+                    }
+                }
                 _loadingView.Visible = true;
                 DrawLoadingView(_loadingView, gameTime);
                 SchedulePendingWorldActivation();
@@ -1266,6 +1310,18 @@ namespace Client.Main.Scenes
             if (_chatLog == null || _chatInput == null)
                 return;
 
+            if (ChatInputBoxControl.IsOriginal)
+            {
+                // As on the stage of the game's chat file: the bar ends a little above the bottom edge, the
+                // messages stand right above it.
+                Point bar = ChatInputBoxControl.OriginalSize;
+                _chatInput.X = 4;
+                _chatInput.Y = UiScaler.VirtualSize.Y - 58 - bar.Y;
+                _chatLog.X = 4;
+                _chatLog.Y = _chatInput.Y - 2 - Math.Max(1, _chatLog.ViewSize.Y);
+                return;
+            }
+
             bool classic = !ChatUiTheme.UseModernLayout;
             if (classic)
             {
@@ -1298,6 +1354,13 @@ namespace Client.Main.Scenes
                 _modernMasteryWasVisible = _masteryTree?.Visible == true;
                 _modernMasteryWasInteractive = _masteryTree?.Interactive == true;
             }
+
+            // The game's own interface has no frame-rate or ping readout on screen (the debug panel still has them).
+            bool readouts = currentTheme != UiThemeId.Original;
+            if (_fpsLabel != null)
+                _fpsLabel.Visible = readouts;
+            if (_pingLabel != null)
+                _pingLabel.Visible = readouts;
 
             // Keep the Modern control alive as the shared quick-slot state owner, but never
             // let it draw or consume pointer input while Classic is active.
@@ -1453,6 +1516,7 @@ namespace Client.Main.Scenes
         {
             var service = MuGame.Network?.GetCharacterService();
             if (service == null) return;
+            if (GuildCreate?.ShowMasterDialog() == true) return;
             RequestDialog.Show(
                 "Do you want to create a guild?",
                 onAccept: () => _ = AcceptGuildMasterDialogAsync(service),
@@ -1464,7 +1528,7 @@ namespace Client.Main.Scenes
         /// (GuildMasterAnswerAction), while talking to the NPC leaves it in NpcDialogOpened. Closing the
         /// NPC dialog first (0x31) makes the "create" answer work; the original server accepted it directly.
         /// </summary>
-        private static async System.Threading.Tasks.Task AcceptGuildMasterDialogAsync(Client.Main.Networking.Services.CharacterService service)
+        internal static async System.Threading.Tasks.Task AcceptGuildMasterDialogAsync(Client.Main.Networking.Services.CharacterService service)
         {
             await service.SendCloseNpcRequestAsync();
             await service.SendGuildMasterAnswerAsync(true);
@@ -1484,6 +1548,29 @@ namespace Client.Main.Scenes
         }
 
         private readonly System.Collections.Generic.List<ChatRoomWindow> _chatRooms = new();
+
+        /// <summary>The open windows of the messenger (chats, the letter being read or written) with their titles.</summary>
+        internal System.Collections.Generic.IReadOnlyList<(string Title, UIControl Window)> GetMessengerWindows()
+        {
+            _chatRooms.RemoveAll(w => w.Status == Models.GameControlStatus.Disposed || w.Parent == null);
+            var windows = new System.Collections.Generic.List<(string, UIControl)>();
+            foreach (var room in _chatRooms)
+                windows.Add(("Chat: " + room.Participants, room));
+            if (LetterRead is { IsOpen: true } read)
+                windows.Add(("Letter: " + read.Subject, read));
+            if (LetterCompose is { IsOpen: true } compose)
+                windows.Add(("Write Letter", compose));
+            return windows;
+        }
+
+        /// <summary>Closes a window of <see cref="GetMessengerWindows"/>; a chat window leaves its room.</summary>
+        internal void CloseMessengerWindow(UIControl window)
+        {
+            if (window is MessengerWindowBase messenger)
+                messenger.Hide();
+            else
+                window.Visible = false;
+        }
 
         private void OnFriendRequestReceived(string requester)
         {

@@ -803,6 +803,16 @@ _modelObj = model;
                 return;
 
             Vector3 anchor = new(Position.X, Position.Y, BoundingBoxWorld.Max.Z + LabelOffsetZ);
+            if (Client.Main.Controls.UI.Gfx.GfxOverhead.Ready)
+            {
+                // Original interface: the name in the box of the game's own file.
+                Vector3 screen = GraphicsDevice.Viewport.Project(anchor, Camera.Instance.Projection, Camera.Instance.View, Matrix.Identity);
+                if (screen.Z < 0f || screen.Z > 1f)
+                    return;
+                if (Client.Main.Controls.UI.Gfx.GfxOverhead.DrawItem(GraphicsManager.Instance.Sprite, new Vector2(screen.X, screen.Y), DisplayName, _labelColor))
+                    return;
+            }
+
             WorldLabelRenderer.DrawWorldLabel(
                 GraphicsManager.Instance.Sprite,
                 GraphicsDevice,

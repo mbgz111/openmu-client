@@ -10,6 +10,7 @@ float4x4 ShadowMaskViewProjection;
 float3 GrassWind; // phase, radians per tile, amplitude
 float3 GrassGrid; // top edge offset, tile scale, grid width
 float ShadowStrength;   // 0 = mask ignored, 1 = full mask darkness
+float3 LightShift;      // added to 1: level and colour of the light at this hour of the day (0 = unchanged)
 
 #if SM4 || SM6
 Texture2D GrassTexture : register(t0);
@@ -42,7 +43,7 @@ VS_OUT GrassVertex(VS_IN vin, bool useMask)
     phase = (frac(phase * 0.159154943 + 0.5) - 0.5) * 6.283185307;
     vin.Position.y += (1.0 - step(0.5, vin.Tex.y)) * sin(phase) * GrassWind.z;
     o.Position = mul(vin.Position, WorldViewProjection);
-    o.Color = vin.Color;
+    o.Color = float4(vin.Color.rgb * (1.0 + LightShift), vin.Color.a);
     o.Tex = vin.Tex;
     o.Mask = 0.0;
     if (useMask)

@@ -1,0 +1,4 @@
+// OPEN-MU item shop list, written from the server's own catalogue (CashShopInitializer); categories by coin.
+1@W Coin (C)@@@@1@
+2@W Coin (P)@@@@2@
+3@Goblin Points@@@@3@

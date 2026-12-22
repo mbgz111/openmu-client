@@ -1,4 +1,12 @@
 {
+ "Item/NEWWW.jpg": [
+  128,
+  64
+ ],
+ "Item/NEWW_R.jpg": [
+  128,
+  64
+ ],
  "Object1/badge_03": [
   64,
   64
@@ -135,6 +143,26 @@
   32,
   32
  ],
+ "Player/boots_13m.jpg": [
+  64,
+  64
+ ],
+ "Player/gloves_13m.jpg": [
+  64,
+  64
+ ],
+ "Player/head_13m.jpg": [
+  64,
+  64
+ ],
+ "Player/lower_13m.jpg": [
+  128,
+  128
+ ],
+ "Player/upper_13m.jpg": [
+  128,
+  128
+ ],
  "World1/TileGround01": [
   256,
   256
@@ -160,6 +188,778 @@
   256
  ],
  "World1/TileWood01": [
+  128,
+  128
+ ],
+ "Object1/TileGround03": [
+  128,
+  128
+ ],
+ "Object1/tile_house01": [
+  128,
+  128
+ ],
+ "Object1/tile_ston01": [
+  128,
+  128
+ ],
+ "Object1/tile_ston05": [
+  128,
+  128
+ ],
+ "Object1/tile_ston07": [
+  128,
+  128
+ ],
+ "Object1/tile_windows01": [
+  64,
+  64
+ ],
+ "Object1/tile_space01": [
+  32,
+  32
+ ],
+ "Object1/signboard": [
+  64,
+  32
+ ],
+ "Effect/Fire01.jpg": [
+  256,
+  64
+ ],
+ "World1/TileGrass01.jpg": [
+  256,
+  256
+ ],
+ "World1/TileGrass02.jpg": [
+  128,
+  128
+ ],
+ "World1/TileGrass01.tga": [
+  256,
+  64
+ ],
+ "World1/leaf01.tga": [
+  16,
+  16
+ ],
+ "NPC/upper_02_m.jpg": [
+  128,
+  128
+ ],
+ "NPC/science.jpg": [
+  128,
+  128
+ ],
+ "Object1/bird.tga": [
+  32,
+  64
+ ],
+ "NPC/lplower.jpg": [
+  64,
+  128
+ ],
+ "NPC/girl_b.jpg": [
+  128,
+  128
+ ],
+ "NPC/science02.tga": [
+  32,
+  32
+ ],
+ "NPC/fire_03.jpg": [
+  32,
+  32
+ ],
+ "NPC/birdnpc.jpg": [
+  128,
+  128
+ ],
+ "NPC/boots_12.jpg": [
+  64,
+  64
+ ],
+ "NPC/head_12.jpg": [
+  64,
+  64
+ ],
+ "NPC/guard_hair.tga": [
+  32,
+  32
+ ],
+ "NPC/merchant_moster_b01.jpg": [
+  128,
+  128
+ ],
+ "NPC/bnpc02.tga": [
+  32,
+  32
+ ],
+ "NPC/lptgq.tga": [
+  128,
+  64
+ ],
+ "NPC/boots_07.jpg": [
+  64,
+  64
+ ],
+ "NPC/fire_02.jpg": [
+  32,
+  32
+ ],
+ "NPC/lower_12.jpg": [
+  128,
+  128
+ ],
+ "NPC/bnpc01.tga": [
+  64,
+  128
+ ],
+ "NPC/upper_12.jpg": [
+  128,
+  128
+ ],
+ "NPC/foot.jpg": [
+  32,
+  32
+ ],
+ "NPC/head_07.jpg": [
+  64,
+  64
+ ],
+ "NPC/dkswing.jpg": [
+  64,
+  32
+ ],
+ "NPC/tile_02.jpg": [
+  64,
+  64
+ ],
+ "NPC/upper_02b_m.tga": [
+  32,
+  32
+ ],
+ "NPC/girl_a.jpg": [
+  128,
+  128
+ ],
+ "NPC/head_02.jpg": [
+  64,
+  64
+ ],
+ "NPC/hound_sword1.jpg": [
+  128,
+  32
+ ],
+ "NPC/gloves_12.jpg": [
+  64,
+  64
+ ],
+ "NPC/smith.jpg": [
+  128,
+  128
+ ],
+ "NPC/lpwing.jpg": [
+  64,
+  128
+ ],
+ "NPC/treasure_chest.jpg": [
+  64,
+  64
+ ],
+ "NPC/tile_03.jpg": [
+  64,
+  64
+ ],
+ "NPC/hpp.jpg": [
+  128,
+  256
+ ],
+ "NPC/gloves_07.jpg": [
+  64,
+  64
+ ],
+ "NPC/dksbody.tga": [
+  128,
+  128
+ ],
+ "Monster/hound_head02.jpg": [
+  64,
+  64
+ ],
+ "Monster/hound_lower.jpg": [
+  128,
+  128
+ ],
+ "Monster/npc_a_09_02.jpg": [
+  64,
+  64
+ ],
+ "Monster/npc_a_clothes.tga": [
+  32,
+  32
+ ],
+ "Monster/npc_a_08_01.jpg": [
+  64,
+  64
+ ],
+ "Monster/npc_a_02.jpg": [
+  64,
+  64
+ ],
+ "Monster/helmat_01.jpg": [
+  32,
+  32
+ ],
+ "Monster/npc_a_01.jpg": [
+  64,
+  64
+ ],
+ "Monster/p_d.tga": [
+  64,
+  64
+ ],
+ "Monster/spider02.jpg": [
+  64,
+  64
+ ],
+ "Monster/hound_head01.jpg": [
+  64,
+  64
+ ],
+ "Monster/npc_a_08_02.jpg": [
+  64,
+  64
+ ],
+ "Monster/armor_lower2.jpg": [
+  128,
+  128
+ ],
+ "Monster/wizard_lower_02.jpg": [
+  64,
+  64
+ ],
+ "Monster/wizard_upper_02.jpg": [
+  64,
+  64
+ ],
+ "Monster/p_d.jpg": [
+  128,
+  128
+ ],
+ "Monster/gloves2.jpg": [
+  128,
+  128
+ ],
+ "Monster/wizard_head_02.jpg": [
+  64,
+  64
+ ],
+ "Monster/npc_a_05.jpg": [
+  32,
+  64
+ ],
+ "Monster/armor_up2.jpg": [
+  128,
+  128
+ ],
+ "Monster/npc_a_06.jpg": [
+  16,
+  16
+ ],
+ "Monster/helmat_02.jpg": [
+  16,
+  16
+ ],
+ "Monster/npc_a_04.jpg": [
+  64,
+  32
+ ],
+ "Monster/helmet2.jpg": [
+  64,
+  64
+ ],
+ "Monster/npc_a_03.jpg": [
+  32,
+  32
+ ],
+ "Monster/spider01.tga": [
+  32,
+  64
+ ],
+ "Monster/boots2.jpg": [
+  64,
+  64
+ ],
+ "Monster/npc_a_07.jpg": [
+  32,
+  32
+ ],
+ "Monster/wizard_gloves_02.jpg": [
+  32,
+  64
+ ],
+ "Monster/npc_a_09_01.jpg": [
+  64,
+  64
+ ],
+ "Effect/flareBlue.jpg": [
+  64,
+  64
+ ],
+ "Effect/energy01.jpg": [
+  64,
+  64
+ ],
+ "Effect/spinmark01.jpg": [
+  256,
+  128
+ ],
+ "Effect/Magic_b.jpg": [
+  128,
+  128
+ ],
+ "Effect/smoke02.tga": [
+  64,
+  64
+ ],
+ "Effect/ShockWave.jpg": [
+  128,
+  128
+ ],
+ "Effect/Smoke01.tga": [
+  256,
+  256
+ ],
+ "Effect/Flame01.jpg": [
+  64,
+  64
+ ],
+ "Effect/Eye01.jpg": [
+  32,
+  16
+ ],
+ "Effect/Inferno.jpg": [
+  128,
+  64
+ ],
+ "Effect/damage01mono.jpg": [
+  256,
+  256
+ ],
+ "Effect/Damage1.jpg": [
+  64,
+  64
+ ],
+ "Effect/loungexflow.jpg": [
+  256,
+  256
+ ],
+ "Effect/Shiny04.jpg": [
+  64,
+  128
+ ],
+ "Effect/sword_blur.jpg": [
+  64,
+  128
+ ],
+ "Effect/motion_blur_r3.jpg": [
+  64,
+  128
+ ],
+ "Effect/blood01.tga": [
+  64,
+  64
+ ],
+ "Effect/lightmarks.jpg": [
+  128,
+  128
+ ],
+ "Effect/knightSt_blue.jpg": [
+  64,
+  128
+ ],
+ "Effect/bab2.jpg": [
+  32,
+  32
+ ],
+ "Effect/Chrome01.jpg": [
+  64,
+  64
+ ],
+ "Effect/Magic_Ground1.jpg": [
+  128,
+  128
+ ],
+ "Effect/joint_sword_red.jpg": [
+  256,
+  128
+ ],
+ "Effect/Spark03.jpg": [
+  32,
+  32
+ ],
+ "Effect/WATERFALL4.jpg": [
+  64,
+  64
+ ],
+ "Effect/SwordEff_mono.jpg": [
+  64,
+  64
+ ],
+ "Effect/Spark01.jpg": [
+  8,
+  4
+ ],
+ "Effect/DinoE.jpg": [
+  256,
+  64
+ ],
+ "Effect/lighting_mega02.jpg": [
+  128,
+  128
+ ],
+ "Effect/water.jpg": [
+  32,
+  32
+ ],
+ "Effect/Magic_Circle1.jpg": [
+  128,
+  32
+ ],
+ "Effect/Shiny01.jpg": [
+  16,
+  16
+ ],
+ "Effect/pin_lights.jpg": [
+  16,
+  128
+ ],
+ "Effect/Fire03.jpg": [
+  256,
+  64
+ ],
+ "Effect/empact01.jpg": [
+  256,
+  256
+ ],
+ "Effect/Chrome06.jpg": [
+  32,
+  32
+ ],
+ "Effect/Spark02.jpg": [
+  4,
+  4
+ ],
+ "Effect/firehik01.jpg": [
+  64,
+  64
+ ],
+ "Effect/Map_Smoke2.jpg": [
+  128,
+  128
+ ],
+ "Effect/Piercing.jpg": [
+  64,
+  64
+ ],
+ "Effect/force_Pillar.jpg": [
+  64,
+  32
+ ],
+ "Effect/gra.jpg": [
+  256,
+  64
+ ],
+ "Effect/JointLaser01.jpg": [
+  64,
+  16
+ ],
+ "Effect/fi02.tga": [
+  256,
+  256
+ ],
+ "Effect/Magic_Ground2.jpg": [
+  128,
+  128
+ ],
+ "Effect/cursorpin02.jpg": [
+  128,
+  128
+ ],
+ "Effect/WATERFALL3.jpg": [
+  64,
+  64
+ ],
+ "Effect/explotion01mono.jpg": [
+  256,
+  256
+ ],
+ "Effect/FireSnuff.jpg": [
+  4,
+  8
+ ],
+ "Effect/firehik03.jpg": [
+  64,
+  64
+ ],
+ "Effect/volcano_core.jpg": [
+  64,
+  64
+ ],
+ "Effect/Smoke01.jpg": [
+  64,
+  64
+ ],
+ "Effect/Chrome07.jpg": [
+  32,
+  32
+ ],
+ "Effect/mzine_typer2.jpg": [
+  256,
+  256
+ ],
+ "Effect/twlight2.jpg": [
+  256,
+  256
+ ],
+ "Effect/ground_smoke.tga": [
+  128,
+  128
+ ],
+ "Effect/Impack03.jpg": [
+  64,
+  64
+ ],
+ "Effect/fantaF.jpg": [
+  64,
+  64
+ ],
+ "Effect/Lava.jpg": [
+  128,
+  64
+ ],
+ "Effect/motion_blur_r.jpg": [
+  32,
+  64
+ ],
+ "Effect/Impack01.jpg": [
+  64,
+  64
+ ],
+ "Effect/Clud64.jpg": [
+  64,
+  64
+ ],
+ "Effect/cloudLight.jpg": [
+  256,
+  256
+ ],
+ "Effect/eff_lighting.jpg": [
+  64,
+  64
+ ],
+ "Effect/blood.tga": [
+  128,
+  128
+ ],
+ "Effect/ground_wind.jpg": [
+  256,
+  128
+ ],
+ "Effect/blur02.jpg": [
+  64,
+  128
+ ],
+ "Effect/Chrome02.jpg": [
+  64,
+  64
+ ],
+ "Effect/sbumb.jpg": [
+  256,
+  64
+ ],
+ "Effect/Fire02.jpg": [
+  64,
+  64
+ ],
+ "Effect/motion_mono.jpg": [
+  32,
+  64
+ ],
+ "Effect/lighting_mega03.jpg": [
+  128,
+  128
+ ],
+ "Effect/blur01.jpg": [
+  32,
+  64
+ ],
+ "Effect/Shiny03.jpg": [
+  128,
+  16
+ ],
+ "Effect/Flare02.jpg": [
+  64,
+  64
+ ],
+ "Effect/lightning2.jpg": [
+  128,
+  128
+ ],
+ "Effect/clouds.jpg": [
+  256,
+  256
+ ],
+ "Effect/flamestani.jpg": [
+  256,
+  256
+ ],
+ "Effect/PoundingBall.jpg": [
+  64,
+  64
+ ],
+ "Effect/fi01.jpg": [
+  128,
+  128
+ ],
+ "Effect/motion_blur.jpg": [
+  32,
+  64
+ ],
+ "Effect/lighting_mega01.jpg": [
+  128,
+  128
+ ],
+ "Effect/flareRed.jpg": [
+  64,
+  64
+ ],
+ "Effect/flare01_red.jpg": [
+  64,
+  64
+ ],
+ "Effect/Shiny05.jpg": [
+  64,
+  64
+ ],
+ "Effect/Thunder01.jpg": [
+  64,
+  64
+ ],
+ "Effect/WATERFALL5.jpg": [
+  64,
+  64
+ ],
+ "Effect/Chrome02.tga": [
+  64,
+  64
+ ],
+ "Effect/Hole.jpg": [
+  64,
+  64
+ ],
+ "Effect/JointThunder01.jpg": [
+  256,
+  32
+ ],
+ "Effect/ring.jpg": [
+  64,
+  64
+ ],
+ "Effect/WATERFALL2.jpg": [
+  64,
+  64
+ ],
+ "Effect/Damage2.jpg": [
+  128,
+  128
+ ],
+ "Effect/bluering0001_R.jpg": [
+  128,
+  128
+ ],
+ "Effect/Flare.jpg": [
+  64,
+  64
+ ],
+ "Effect/cra_04.jpg": [
+  64,
+  64
+ ],
+ "Effect/!SwordEff.jpg": [
+  64,
+  64
+ ],
+ "Effect/Flashing.jpg": [
+  128,
+  64
+ ],
+ "Effect/NSkill.jpg": [
+  32,
+  32
+ ],
+ "Effect/Explotion01.jpg": [
+  256,
+  256
+ ],
+ "Effect/JointSpirit01.jpg": [
+  256,
+  32
+ ],
+ "Effect/Kwave2.jpg": [
+  64,
+  64
+ ],
+ "Effect/clouds2.jpg": [
+  256,
+  256
+ ],
+ "Effect/motion_blur_r2.jpg": [
+  64,
+  128
+ ],
+ "Effect/JointEnergy01.jpg": [
+  8,
+  4
+ ],
+ "Effect/firehik02.jpg": [
+  64,
+  64
+ ],
+ "Effect/Fire05.jpg": [
+  256,
+  64
+ ],
+ "Effect/Flare01.jpg": [
+  64,
+  64
+ ],
+ "Effect/gostmark01.jpg": [
+  256,
+  64
+ ],
+ "Effect/ground_smoke.jpg": [
+  128,
+  128
+ ],
+ "Effect/Shiny02.jpg": [
+  32,
+  64
+ ],
+ "Effect/Map_Smoke1.jpg": [
+  128,
+  128
+ ],
+ "Effect/hikorora.jpg": [
+  64,
+  64
+ ],
+ "Effect/energy02.jpg": [
+  64,
+  64
+ ],
+ "Effect/Map_Smoke2.tga": [
   128,
   128
  ]

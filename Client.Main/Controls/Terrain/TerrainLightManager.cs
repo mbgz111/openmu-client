@@ -238,6 +238,12 @@ namespace Client.Main.Controls.Terrain
                 lowQualityDistSq = d * d;
             }
 
+            // After dark the lamps, torches and fires carry the scene: they reach
+            // further and burn brighter in step with the time-of-day darkness.
+            float darkness = SunCycleManager.Darkness;
+            float nightIntensity = 1f + 1.3f * darkness;
+            float nightRadius = 1f + 0.4f * darkness;
+
             for (int i = 0; i < _dynamicLights.Count; i++)
             {
                 var light = _dynamicLights[i];
@@ -251,7 +257,7 @@ namespace Client.Main.Controls.Terrain
                         continue;
                 }
 
-                _activeLights.Add(new DynamicLightSnapshot(light.Position, light.Color, light.Radius, light.Intensity));
+                _activeLights.Add(new DynamicLightSnapshot(light.Position, light.Color, light.Radius * nightRadius, light.Intensity * nightIntensity));
             }
 
             LastFrameActiveCount = _activeLights.Count;

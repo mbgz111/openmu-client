@@ -26,7 +26,7 @@ using MUnique.OpenMU.Network.Packets.ClientToServer;
 
 namespace Client.Main.Controls.UI.Game
 {
-    public class VaultControl : UIControl, IKeyboardCapture
+    public partial class VaultControl : UIControl, IKeyboardCapture
     {
         // ═══════════════════════════════════════════════════════════════
         // WINDOW DIMENSIONS
@@ -56,10 +56,14 @@ namespace Client.Main.Controls.UI.Game
 
         private static int GRID_WIDTH => Columns * VAULT_SQUARE_WIDTH;
         private static int GRID_HEIGHT => VisibleRows * VAULT_SQUARE_HEIGHT;
-        private static int WINDOW_WIDTH => IsSeason6
+        private static int WINDOW_WIDTH => IsOriginal
+            ? OriginalWidth
+            : IsSeason6
             ? VaultLayout.PanelW
             : GRID_WIDTH + GRID_PADDING * 2 + WINDOW_MARGIN * 2;
-        private static int WINDOW_HEIGHT => IsSeason6
+        private static int WINDOW_HEIGHT => IsOriginal
+            ? OriginalHeight
+            : IsSeason6
             ? VaultLayout.PanelH
             : HEADER_HEIGHT + GRID_PADDING + GRID_HEIGHT + ORNATE_FOOTER_GAP + ORNATE_ZEN_HEIGHT + 10 + ORNATE_BUTTON_HEIGHT + 22;
 
@@ -195,7 +199,7 @@ namespace Client.Main.Controls.UI.Game
 
             BuildLayoutMetrics();
 
-            Scale = IsSeason6 ? 1f : ModernWindowScale;
+            Scale = IsOriginal ? OriginalWindowScale : IsSeason6 ? 1f : ModernWindowScale;
             ControlSize = new Point(WINDOW_WIDTH, WINDOW_HEIGHT);
             ViewSize = ControlSize;
             AutoViewSize = false;
@@ -237,6 +241,12 @@ namespace Client.Main.Controls.UI.Game
 
         private void BuildLayoutMetrics()
         {
+            if (IsOriginal)
+            {
+                BuildOriginalLayout();
+                return;
+            }
+
             if (IsSeason6)
             {
                 _headerRect = new Rectangle(0, 0, VaultLayout.PanelW, VaultLayout.DragBarH);
@@ -478,7 +488,11 @@ namespace Client.Main.Controls.UI.Game
 
             try
             {
-                if (!IsSeason6)
+                if (IsOriginal)
+                {
+                    DrawOriginalFrame(spriteBatch);
+                }
+                else if (!IsSeason6)
                 {
                     DrawOrnateFrame(spriteBatch);
                 }
@@ -489,10 +503,14 @@ namespace Client.Main.Controls.UI.Game
 
                 DrawGridOverlays(spriteBatch);
                 DrawVaultItems(spriteBatch);
-                DrawSeason6PageButtons(spriteBatch);
-                DrawCloseButton(spriteBatch);
-                DrawZenButtons(spriteBatch);
-                DrawZenText(spriteBatch);
+                if (!IsOriginal)
+                {
+                    // The game's own window carries its buttons and Zen rows in the frame.
+                    DrawSeason6PageButtons(spriteBatch);
+                    DrawCloseButton(spriteBatch);
+                    DrawZenButtons(spriteBatch);
+                    DrawZenText(spriteBatch);
+                }
             }
             finally
             {
@@ -713,7 +731,7 @@ namespace Client.Main.Controls.UI.Game
             RebuildVisibleVaultGrid();
             ControlSize = new Point(WINDOW_WIDTH, WINDOW_HEIGHT);
             ViewSize = ControlSize;
-            Scale = IsSeason6 ? 1f : ModernWindowScale;
+            Scale = IsOriginal ? OriginalWindowScale : IsSeason6 ? 1f : ModernWindowScale;
             if (Visible)
                 ForceAlignNow();
             if (IsSeason6)
@@ -1179,7 +1197,9 @@ namespace Client.Main.Controls.UI.Game
             if (activeDragged == null)
             {
                 ItemGridRenderHelper.DrawGridOverlays(spriteBatch, pixel, LayoutRectangle, _gridRect, _hoveredItem, _hoveredSlot,
-                                 VAULT_SQUARE_WIDTH, VAULT_SQUARE_HEIGHT, Theme.SlotHover, Theme.Secondary, Alpha);
+                                 VAULT_SQUARE_WIDTH, VAULT_SQUARE_HEIGHT,
+                                 IsOriginal ? ItemGridRenderHelper.OriginalSlotHover : Theme.SlotHover,
+                                 IsOriginal ? ItemGridRenderHelper.OriginalItemHover : Theme.Secondary, Alpha);
             }
         }
 
@@ -1207,7 +1227,11 @@ namespace Client.Main.Controls.UI.Game
                 bool isHovered = item == _hoveredItem;
                 Texture2D texture = ResolveItemTexture(item, rect.Width, rect.Height, isHovered, allowGenerate: true);
 
-                if (!IsSeason6)
+                if (IsOriginal)
+                {
+                    // The game's own window shows the item on the bare cells.
+                }
+                else if (!IsSeason6)
                 {
                     // Modern: the inventory's backing plate (rarity rim), gold outline while hovered.
                     OrnateItemUi.ItemBacking(spriteBatch, rect, OrnateRarity(item), Alpha);
@@ -1240,7 +1264,7 @@ namespace Client.Main.Controls.UI.Game
                         _jewelEntries.Add((item, rect));
                     }
                 }
-                else if (pixel != null)
+                else if (pixel != null && !IsOriginal)
                 {
                     ItemGridRenderHelper.DrawItemPlaceholder(spriteBatch, pixel, font, rect, item, Theme.BgLight, Theme.TextGray * 0.8f);
                 }
@@ -1250,7 +1274,7 @@ namespace Client.Main.Controls.UI.Game
                     ItemGridRenderHelper.DrawItemStackCount(spriteBatch, font, rect, item.Durability, Theme.TextGold, Alpha);
                 }
 
-                if (font != null && item.Details.Level > 0)
+                if (font != null && item.Details.Level > 0 && !IsOriginal)
                 {
                     ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, pixel, font, rect, item.Details.Level,
                                        lvl => lvl >= 9 ? Theme.Danger :

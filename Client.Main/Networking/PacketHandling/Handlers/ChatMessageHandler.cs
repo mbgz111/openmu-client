@@ -223,7 +223,8 @@ namespace Client.Main.Networking.PacketHandling.Handlers
             {
                 uiType = Models.MessageType.Whisper;
                 // Play whisper sound when receiving a whisper message
-                Controllers.SoundController.Instance.PlayBuffer("Sound/iWhisper.wav");
+                if (Controls.UI.Game.OriginalOptionsWindow.WhisperSound)
+                    Controllers.SoundController.Instance.PlayBuffer("Sound/iWhisper.wav");
             }
             else if (rawText.StartsWith("~"))
             {

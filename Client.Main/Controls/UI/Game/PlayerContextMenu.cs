@@ -11,7 +11,7 @@ namespace Client.Main.Controls.UI.Game
     /// Context menu for remote player interactions (Party, Trade).
     /// Triggered by ALT + Right Click on a remote player.
     /// </summary>
-    public class PlayerContextMenu : UIControl
+    public partial class PlayerContextMenu : UIControl
     {
         private static readonly ILogger _logger = MuGame.AppLoggerFactory?.CreateLogger<PlayerContextMenu>();
 
@@ -75,6 +75,35 @@ namespace Client.Main.Controls.UI.Game
             _targetPlayerName = playerName ?? string.Empty;
         }
 
+        /// <summary>
+        /// Carries out a command of the command window on a player, without showing the menu. Follow is not
+        /// handled here: it belongs to the scene.
+        /// </summary>
+        internal void Run(PlayerCommand command, ushort playerId, string playerName)
+        {
+            SetTarget(playerId, playerName);
+            var service = MuGame.Network?.GetCharacterService();
+            switch (command)
+            {
+                case PlayerCommand.Trade: OnTradeRequestClicked(this, EventArgs.Empty); break;
+                case PlayerCommand.Purchase: OnStoreRequestClicked(this, EventArgs.Empty); break;
+                case PlayerCommand.Party: OnPartyInviteClicked(this, EventArgs.Empty); break;
+                case PlayerCommand.Whisper: OnWhisperClicked(this, EventArgs.Empty); break;
+                case PlayerCommand.Guild: OnGuildJoinClicked(this, EventArgs.Empty); break;
+                case PlayerCommand.AddFriend: OnAddFriendClicked(this, EventArgs.Empty); break;
+                case PlayerCommand.Duel: OnDuelRequestClicked(this, EventArgs.Empty); break;
+                case PlayerCommand.Alliance:
+                    _ = service?.SendGuildRelationshipChangeRequestAsync(Guild.GuildInfoWindow.RelationshipAlliance, Guild.GuildInfoWindow.RequestJoin, playerId);
+                    break;
+                case PlayerCommand.HostilityOn:
+                    _ = service?.SendGuildRelationshipChangeRequestAsync(Guild.GuildInfoWindow.RelationshipHostility, Guild.GuildInfoWindow.RequestJoin, playerId);
+                    break;
+                case PlayerCommand.HostilityOff:
+                    _ = service?.SendGuildRelationshipChangeRequestAsync(Guild.GuildInfoWindow.RelationshipHostility, Guild.GuildInfoWindow.RequestLeave, playerId);
+                    break;
+            }
+        }
+
         public ushort TargetPlayerId => _targetPlayerId;
         public string TargetPlayerName => _targetPlayerName;
 
@@ -89,6 +118,7 @@ namespace Client.Main.Controls.UI.Game
         /// </summary>
         public void ShowAt(int x, int y)
         {
+            ApplyLayout();
             X = x;
             Y = y;
 

@@ -64,13 +64,13 @@ namespace Client.Main.Networking.PacketHandling.Handlers
             byte result = packet.Span[4];
             string text = result switch
             {
-                0 => "The item was bought. It is in your cash shop storage.",
-                1 => "Not enough coins.",
-                2 => "Your cash shop storage is full.",
-                3 => "The item is sold out.",
-                4 => "The item is not available currently.",
-                5 => "The item is no longer available.",
-                6 => "The item cannot be bought.",
+                0 => T(2901, "Your purchase has been made."),
+                1 => T(2903, "You do not have enough W Coin or points."),
+                2 => T(2904, "You do not have enough space in storage."),
+                3 => T(2956, "This item has sold out."),
+                4 => T(2957, "This item is not currently available."),
+                5 => T(2958, "This item is no longer available."),
+                6 => T(2895, "This item is not for sale."),
                 7 => "Event items cannot be bought.",
                 8 => "The event item limit is exceeded.",
                 9 => "This item cannot be bought with this coin.",
@@ -90,13 +90,13 @@ namespace Client.Main.Networking.PacketHandling.Handlers
             byte result = packet.Span[4];
             string text = result switch
             {
-                0 => "The gift was sent.",
-                1 => "Not enough coins.",
-                2 => "The storage of the receiver is full.",
-                3 or 20 => "The receiver was not found.",
-                4 => "The item is sold out.",
-                5 or 6 => "The item is no longer available.",
-                7 => "The item cannot be gifted.",
+                0 => T(2911, "Your gift has been delivered."),
+                1 => T(2913, "You do not have enough cash."),
+                2 => T(2914, "The recipient's storage is full."),
+                3 or 20 => T(2915, "Cannot find the recipient."),
+                4 => T(2956, "This item has sold out."),
+                5 or 6 => T(2958, "This item is no longer available."),
+                7 => T(2959, "This item cannot be sent as a gift."),
                 8 => "Event items cannot be gifted.",
                 9 => "The event item gift limit is exceeded.",
                 10 => "This item cannot be gifted with this coin.",
@@ -152,11 +152,11 @@ namespace Client.Main.Networking.PacketHandling.Handlers
             byte result = packet.Span[4];
             string text = result switch
             {
-                0 => "The item was moved into your inventory.",
-                1 => "The item was not found.",
+                0 => T(2925, "The item has been used."),
+                1 => T(2946, "The item cannot be found."),
                 2 => "The item can only be used in a PC cafe.",
                 3 or 4 => "A conflicting plan is active.",
-                21 => "Your inventory is full.",
+                21 => T(2929, "Not enough space in the Inventory.#Please try again."),
                 22 => "The item cannot be used.",
                 24 => "A conflicting item is active.",
                 _ => $"Using the item failed ({result}).",
@@ -223,6 +223,13 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                 sender,
                 message);
             MuGame.ScheduleOnMainThread(() => CashShop.AddStorageItem(entry));
+        }
+
+        /// <summary>A sentence of the game's own text file ('#' is its line break), or the fallback without that file.</summary>
+        private static string T(int key, string fallback)
+        {
+            string text = GlobalText.Get(key);
+            return (string.IsNullOrEmpty(text) ? fallback : text).Replace("##", "\n").Replace('#', '\n');
         }
 
         private void Raise(bool success, string text)

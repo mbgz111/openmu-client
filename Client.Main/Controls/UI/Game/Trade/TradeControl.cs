@@ -25,7 +25,7 @@ namespace Client.Main.Controls.UI.Game.Trade
     /// <summary>
     /// Player-to-player trade window with two 8x4 grids (partner + player).
     /// </summary>
-    public class TradeControl : UIControl, IKeyboardCapture
+    public partial class TradeControl : UIControl, IKeyboardCapture
     {
         // ═══════════════════════════════════════════════════════════════
         // WINDOW DIMENSIONS
@@ -196,11 +196,8 @@ namespace Client.Main.Controls.UI.Game.Trade
             var factory = loggerFactory ?? MuGame.AppLoggerFactory;
             _logger = factory?.CreateLogger<TradeControl>();
 
-            BuildLayoutMetrics();
-
-            ControlSize = new Point(WINDOW_WIDTH, WINDOW_HEIGHT);
-            ViewSize = ControlSize;
             AutoViewSize = false;
+            ApplyLayout();
             Interactive = true;
             Visible = false;
             Align = ControlAlign.VerticalCenter | ControlAlign.HorizontalCenter;
@@ -218,8 +215,8 @@ namespace Client.Main.Controls.UI.Game.Trade
         public Point GetSlotAtScreenPosition(Point screenPos)
         {
             return ItemGridRenderHelper.GetSlotAtScreenPosition(
-                DisplayRectangle, _myGridRect, TRADE_COLUMNS, TRADE_ROWS,
-                TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT, screenPos);
+                LayoutRectangle, _myGridRect, TRADE_COLUMNS, TRADE_ROWS,
+                TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT, ToLayout(screenPos));
         }
 
         public bool CanPlaceAt(Point gridSlot, InventoryItem item)
@@ -270,8 +267,8 @@ namespace Client.Main.Controls.UI.Game.Trade
         {
             if (_draggedItem == null || spriteBatch == null) return;
 
-            int w = _draggedItem.Definition.Width * TRADE_SQUARE_WIDTH;
-            int h = _draggedItem.Definition.Height * TRADE_SQUARE_HEIGHT;
+            int w = (int)MathF.Round(_draggedItem.Definition.Width * TRADE_SQUARE_WIDTH * Scale);
+            int h = (int)MathF.Round(_draggedItem.Definition.Height * TRADE_SQUARE_HEIGHT * Scale);
 
             Point mouse = MuGame.Instance.UiMouseState.Position;
             var destRect = new Rectangle(mouse.X - w / 2, mouse.Y - h / 2, w, h);
@@ -362,8 +359,30 @@ namespace Client.Main.Controls.UI.Game.Trade
             InvalidateStaticSurface();
         }
 
+        /// <summary>Layout, size and scale of the window for the interface in use.</summary>
+        private void ApplyLayout()
+        {
+            if (IsOriginal)
+            {
+                BuildOriginalLayout();
+                Scale = OriginalWindowScale;
+                ControlSize = new Point(OriginalWidth, OriginalHeight);
+            }
+            else
+            {
+                BuildLayoutMetrics();
+                Scale = 1f;
+                ControlSize = new Point(WINDOW_WIDTH, WINDOW_HEIGHT);
+            }
+
+            ViewSize = ControlSize;
+        }
+
         public void Show()
         {
+            ApplyLayout();
+            if (IsOriginal)
+                PlaceOriginalWindow();
             Visible = true;
             BringToFront();
             InvalidateStaticSurface();
@@ -427,7 +446,9 @@ namespace Client.Main.Controls.UI.Game.Trade
             bool leftJustPressed = leftPressed && MuGame.Instance.PrevUiMouseState.LeftButton == ButtonState.Released;
             bool leftJustReleased = !leftPressed && MuGame.Instance.PrevUiMouseState.LeftButton == ButtonState.Pressed;
 
-            UpdateChromeHover(mousePos);
+            // The window is laid out in its own units; the pointer is brought to them for the hit tests.
+            Point layoutPos = ToLayout(mousePos);
+            UpdateChromeHover(layoutPos);
 
             // Click outside money input commits it before other interactions (e.g. accept/cancel).
             if (_isMoneyInputActive && leftJustPressed && !_moneyInputHovered)
@@ -453,10 +474,10 @@ namespace Client.Main.Controls.UI.Game.Trade
             }
 
             // Handle window dragging
-            if (leftJustPressed && IsMouseOverDragArea(mousePos) && !_isDragging && _draggedItem == null)
+            if (leftJustPressed && IsMouseOverDragArea(layoutPos) && !_isDragging && _draggedItem == null)
             {
                 DateTime now = DateTime.Now;
-                if ((now - _lastClickTime).TotalMilliseconds < 500)
+                if (!IsOriginal && (now - _lastClickTime).TotalMilliseconds < 500)
                 {
                     Align = ControlAlign.VerticalCenter | ControlAlign.HorizontalCenter;
                     _lastClickTime = DateTime.MinValue;
@@ -512,21 +533,29 @@ namespace Client.Main.Controls.UI.Game.Trade
         {
             if (!Visible) return;
 
-            EnsureStaticSurface();
+            bool original = IsOriginal;
+            if (!original)
+                EnsureStaticSurface();
 
             var gm = GraphicsManager.Instance;
             var spriteBatch = gm?.Sprite;
             if (spriteBatch == null) return;
 
+            // The Original window is laid out in its own units and drawn smaller (see TradeControl.Original).
+            using var localScale = UiScaler.PushLocalScale(DisplayRectangle.Location.ToVector2(), Scale);
             SpriteBatchScope? scope = null;
-            if (!SpriteBatchScope.BatchIsBegun)
+            if (original || !SpriteBatchScope.BatchIsBegun)
             {
                 scope = new SpriteBatchScope(spriteBatch, SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, transform: UiScaler.SpriteTransform);
             }
 
             try
             {
-                if (_staticSurface != null && !_staticSurface.IsDisposed)
+                if (original)
+                {
+                    DrawOriginalFrame(spriteBatch);
+                }
+                else if (_staticSurface != null && !_staticSurface.IsDisposed)
                 {
                     spriteBatch.Draw(_staticSurface, DisplayRectangle, Color.White * Alpha);
                 }
@@ -537,8 +566,10 @@ namespace Client.Main.Controls.UI.Game.Trade
                 if (_hoveredItem != null)
                 {
                     Rectangle gridRect = _hoverIsPartnerGrid ? _partnerGridRect : _myGridRect;
-                    ItemGridRenderHelper.DrawGridOverlays(spriteBatch, pixel, DisplayRectangle, gridRect, _hoveredItem, _hoveredSlot,
-                                     TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT, Theme.SlotHover, Theme.Accent, Alpha);
+                    ItemGridRenderHelper.DrawGridOverlays(spriteBatch, pixel, LayoutRectangle, gridRect, _hoveredItem, _hoveredSlot,
+                                     TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT,
+                                     original ? ItemGridRenderHelper.OriginalSlotHover : Theme.SlotHover,
+                                     original ? ItemGridRenderHelper.OriginalItemHover : Theme.Accent, Alpha);
                 }
 
                 DrawPartnerItems(spriteBatch);
@@ -551,10 +582,18 @@ namespace Client.Main.Controls.UI.Game.Trade
                     DrawPendingDropOverlay(spriteBatch, _draggedItem ?? inventoryDragging);
                 }
 
-                DrawTradeLockOverlays(spriteBatch);
-                DrawTradeButton(spriteBatch);
-                DrawCloseButton(spriteBatch);
-                DrawDynamicText(spriteBatch);
+                if (original)
+                {
+                    // The game's own window carries its buttons and texts in the frame.
+                    DrawOriginalLocks(spriteBatch);
+                }
+                else
+                {
+                    DrawTradeLockOverlays(spriteBatch);
+                    DrawTradeButton(spriteBatch);
+                    DrawCloseButton(spriteBatch);
+                    DrawDynamicText(spriteBatch);
+                }
             }
             finally
             {
@@ -903,8 +942,8 @@ namespace Client.Main.Controls.UI.Game.Trade
                 float scale = 0.35f;
                 Vector2 size = _font.MeasureString(partnerText) * scale;
                 Vector2 pos = new(
-                    DisplayRectangle.X + _partnerInfoRect.X + (_partnerInfoRect.Width - size.X) / 2,
-                    DisplayRectangle.Y + _partnerInfoRect.Y + (_partnerInfoRect.Height - size.Y) / 2);
+                    LayoutRectangle.X + _partnerInfoRect.X + (_partnerInfoRect.Width - size.X) / 2,
+                    LayoutRectangle.Y + _partnerInfoRect.Y + (_partnerInfoRect.Height - size.Y) / 2);
 
                 spriteBatch.DrawString(_font, partnerText, pos + Vector2.One, Color.Black * 0.6f, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
                 spriteBatch.DrawString(_font, partnerText, pos, nameColor, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
@@ -917,8 +956,8 @@ namespace Client.Main.Controls.UI.Game.Trade
                 float scale = 0.30f;
                 Vector2 size = _font.MeasureString(status) * scale;
                 Vector2 pos = new(
-                    DisplayRectangle.X + _partnerInfoRect.Right - size.X - 8,
-                    DisplayRectangle.Y + _partnerInfoRect.Y + 2);
+                    LayoutRectangle.X + _partnerInfoRect.Right - size.X - 8,
+                    LayoutRectangle.Y + _partnerInfoRect.Y + 2);
 
                 spriteBatch.DrawString(_font, status, pos + Vector2.One, Color.Black * 0.6f, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
                 spriteBatch.DrawString(_font, status, pos, Theme.Success, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
@@ -929,8 +968,8 @@ namespace Client.Main.Controls.UI.Game.Trade
                 string moneyText = OrnateItemUi.FormatZen(_partnerMoney);
                 float scale = 0.35f;
                 Vector2 pos = new(
-                    DisplayRectangle.X + _partnerMoneyRect.X + 8,
-                    DisplayRectangle.Y + _partnerMoneyRect.Y + (_partnerMoneyRect.Height - _font.MeasureString(moneyText).Y * scale) / 2);
+                    LayoutRectangle.X + _partnerMoneyRect.X + 8,
+                    LayoutRectangle.Y + _partnerMoneyRect.Y + (_partnerMoneyRect.Height - _font.MeasureString(moneyText).Y * scale) / 2);
                 spriteBatch.DrawString(_font, moneyText, pos, Theme.TextGold * Alpha, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             }
 
@@ -941,8 +980,8 @@ namespace Client.Main.Controls.UI.Game.Trade
                 float scale = 0.32f;
                 Vector2 size = _font.MeasureString(myText) * scale;
                 Vector2 pos = new(
-                    DisplayRectangle.X + _myInfoRect.X + (_myInfoRect.Width - size.X) / 2,
-                    DisplayRectangle.Y + _myInfoRect.Y + (_myInfoRect.Height - size.Y) / 2);
+                    LayoutRectangle.X + _myInfoRect.X + (_myInfoRect.Width - size.X) / 2,
+                    LayoutRectangle.Y + _myInfoRect.Y + (_myInfoRect.Height - size.Y) / 2);
 
                 spriteBatch.DrawString(_font, myText, pos + Vector2.One, Color.Black * 0.6f, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
                 spriteBatch.DrawString(_font, myText, pos, Theme.TextWhite, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
@@ -983,7 +1022,7 @@ namespace Client.Main.Controls.UI.Game.Trade
         private void DrawPartnerItems(SpriteBatch spriteBatch)
         {
             var font = _font ?? GraphicsManager.Instance.Font;
-            Point gridOrigin = new(DisplayRectangle.X + _partnerGridRect.X, DisplayRectangle.Y + _partnerGridRect.Y);
+            Point gridOrigin = new(LayoutRectangle.X + _partnerGridRect.X, LayoutRectangle.Y + _partnerGridRect.Y);
             var pixel = GraphicsManager.Instance.Pixel;
 
             foreach (var item in _partnerItems)
@@ -999,7 +1038,7 @@ namespace Client.Main.Controls.UI.Game.Trade
 
                 // Glow
                 Color glowColor = ItemUiHelper.GetItemGlowColor(item, GlowPalette);
-                if (glowColor.A > 0 || isHovered)
+                if (!IsOriginal && (glowColor.A > 0 || isHovered))
                 {
                     Color finalGlow = isHovered ? Color.Lerp(glowColor, Theme.Accent, 0.4f) : glowColor;
                     finalGlow.A = (byte)Math.Min(255, finalGlow.A + (isHovered ? 40 : 0));
@@ -1007,7 +1046,7 @@ namespace Client.Main.Controls.UI.Game.Trade
                 }
 
                 // Cell background
-                if (pixel != null)
+                if (!IsOriginal && pixel != null)
                 {
                     var bgRect = new Rectangle(rect.X + 1, rect.Y + 1, rect.Width - 2, rect.Height - 2);
                     spriteBatch.Draw(pixel, bgRect, isHovered ? Theme.SlotHover : Theme.SlotBg);
@@ -1027,7 +1066,7 @@ namespace Client.Main.Controls.UI.Game.Trade
                     ItemGridRenderHelper.DrawItemStackCount(spriteBatch, font, rect, item.Durability, Theme.TextGold, Alpha);
                 }
 
-                if (font != null && item.Details.Level > 0)
+                if (font != null && item.Details.Level > 0 && !IsOriginal)
                 {
                     ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, pixel, font, rect, item.Details.Level,
                                        lvl => lvl >= 9 ? Theme.Danger :
@@ -1042,7 +1081,7 @@ namespace Client.Main.Controls.UI.Game.Trade
         private void DrawMyItems(SpriteBatch spriteBatch)
         {
             var font = _font ?? GraphicsManager.Instance.Font;
-            Point gridOrigin = new(DisplayRectangle.X + _myGridRect.X, DisplayRectangle.Y + _myGridRect.Y);
+            Point gridOrigin = new(LayoutRectangle.X + _myGridRect.X, LayoutRectangle.Y + _myGridRect.Y);
             var pixel = GraphicsManager.Instance.Pixel;
 
             foreach (var item in _myItems)
@@ -1060,7 +1099,7 @@ namespace Client.Main.Controls.UI.Game.Trade
 
                 // Glow
                 Color glowColor = ItemUiHelper.GetItemGlowColor(item, GlowPalette);
-                if (glowColor.A > 0 || isHovered)
+                if (!IsOriginal && (glowColor.A > 0 || isHovered))
                 {
                     Color finalGlow = isHovered ? Color.Lerp(glowColor, Theme.Accent, 0.4f) : glowColor;
                     finalGlow.A = (byte)Math.Min(255, finalGlow.A + (isHovered ? 40 : 0));
@@ -1068,7 +1107,7 @@ namespace Client.Main.Controls.UI.Game.Trade
                 }
 
                 // Cell background
-                if (pixel != null)
+                if (!IsOriginal && pixel != null)
                 {
                     var bgRect = new Rectangle(rect.X + 1, rect.Y + 1, rect.Width - 2, rect.Height - 2);
                     spriteBatch.Draw(pixel, bgRect, isHovered ? Theme.SlotHover : Theme.SlotBg);
@@ -1088,7 +1127,7 @@ namespace Client.Main.Controls.UI.Game.Trade
                     ItemGridRenderHelper.DrawItemStackCount(spriteBatch, font, rect, item.Durability, Theme.TextGold, Alpha);
                 }
 
-                if (font != null && item.Details.Level > 0)
+                if (font != null && item.Details.Level > 0 && !IsOriginal)
                 {
                     ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, pixel, font, rect, item.Details.Level,
                                        lvl => lvl >= 9 ? Theme.Danger :
@@ -1105,6 +1144,12 @@ namespace Client.Main.Controls.UI.Game.Trade
             if (_hoveredItem == null || _font == null) return;
 
             var lines = ItemUiHelper.BuildTooltipLines(_hoveredItem);
+            if (IsOriginal)
+            {
+                DrawOriginalTooltip(spriteBatch, lines);
+                return;
+            }
+
             const float scale = 0.44f;
             const int lineSpacing = 4;
             const int paddingX = 14;
@@ -1184,7 +1229,7 @@ namespace Client.Main.Controls.UI.Game.Trade
             var pixel = GraphicsManager.Instance.Pixel;
             if (pixel == null || itemBeingDragged == null) return;
 
-            Point gridOrigin = new(DisplayRectangle.X + _myGridRect.X, DisplayRectangle.Y + _myGridRect.Y);
+            Point gridOrigin = new(LayoutRectangle.X + _myGridRect.X, LayoutRectangle.Y + _myGridRect.Y);
 
             bool canPlace = CanPlaceAt(_myGrid, _pendingDropSlot, itemBeingDragged);
             Color highlightColor = canPlace ? Theme.Success * 0.4f : Theme.Danger * 0.4f;
@@ -1271,7 +1316,7 @@ namespace Client.Main.Controls.UI.Game.Trade
         // ═══════════════════════════════════════════════════════════════
         private void UpdateHoverState()
         {
-            var mousePos = MuGame.Instance.UiMouseState.Position;
+            var mousePos = ToLayout(MuGame.Instance.UiMouseState.Position);
 
             // Check if dragging from inventory
             var inventoryItem = InventoryControl.Instance?._pickedItemRenderer?.Item;
@@ -1284,7 +1329,7 @@ namespace Client.Main.Controls.UI.Game.Trade
                 var myGridScreen = Translate(_myGridRect);
                 if (myGridScreen.Contains(mousePos))
                 {
-                    var dropSlot = ItemGridRenderHelper.GetSlotAtScreenPosition(DisplayRectangle, _myGridRect, TRADE_COLUMNS, TRADE_ROWS, TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT, mousePos);
+                    var dropSlot = ItemGridRenderHelper.GetSlotAtScreenPosition(LayoutRectangle, _myGridRect, TRADE_COLUMNS, TRADE_ROWS, TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT, mousePos);
                     _pendingDropSlot = (dropSlot.X >= 0 && CanPlaceAt(_myGrid, dropSlot, draggedItemToCheck)) ? dropSlot : new Point(-1, -1);
                     _hoveredItem = null;
                     _hoveredSlot = dropSlot;
@@ -1308,7 +1353,7 @@ namespace Client.Main.Controls.UI.Game.Trade
             var partnerGridScreen = Translate(_partnerGridRect);
             if (partnerGridScreen.Contains(mousePos))
             {
-                _hoveredSlot = ItemGridRenderHelper.GetSlotAtScreenPosition(DisplayRectangle, _partnerGridRect, TRADE_COLUMNS, TRADE_ROWS, TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT, mousePos);
+                _hoveredSlot = ItemGridRenderHelper.GetSlotAtScreenPosition(LayoutRectangle, _partnerGridRect, TRADE_COLUMNS, TRADE_ROWS, TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT, mousePos);
                 _hoveredItem = GetItemAt(mousePos, _partnerItems, _partnerGridRect);
                 _hoverIsPartnerGrid = true;
                 return;
@@ -1318,7 +1363,7 @@ namespace Client.Main.Controls.UI.Game.Trade
             var myGridScreenRect = Translate(_myGridRect);
             if (myGridScreenRect.Contains(mousePos))
             {
-                _hoveredSlot = ItemGridRenderHelper.GetSlotAtScreenPosition(DisplayRectangle, _myGridRect, TRADE_COLUMNS, TRADE_ROWS, TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT, mousePos);
+                _hoveredSlot = ItemGridRenderHelper.GetSlotAtScreenPosition(LayoutRectangle, _myGridRect, TRADE_COLUMNS, TRADE_ROWS, TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT, mousePos);
                 _hoveredItem = GetItemAt(mousePos, _myItems, _myGridRect);
                 _hoverIsPartnerGrid = false;
                 return;
@@ -1339,7 +1384,7 @@ namespace Client.Main.Controls.UI.Game.Trade
 
             if (!leftJustPressed) return;
 
-            var mousePos = MuGame.Instance.UiMouseState.Position;
+            var mousePos = ToLayout(MuGame.Instance.UiMouseState.Position);
 
             // Money input focus
             if (_moneyInputHovered && _draggedItem == null)
@@ -1382,13 +1427,15 @@ namespace Client.Main.Controls.UI.Game.Trade
             if (_draggedItem == null) return;
             UnacceptTradeIfNeeded();
 
+            // The inventory tests the pointer itself, in screen units.
+            Point rawMouse = MuGame.Instance.UiMouseState.Position;
             var myGridScreen = Translate(_myGridRect);
             bool dropped = false;
 
             // Check drop back to my grid
             if (myGridScreen.Contains(mousePos))
             {
-                var dropSlot = ItemGridRenderHelper.GetSlotAtScreenPosition(DisplayRectangle, _myGridRect, TRADE_COLUMNS, TRADE_ROWS, TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT, mousePos);
+                var dropSlot = ItemGridRenderHelper.GetSlotAtScreenPosition(LayoutRectangle, _myGridRect, TRADE_COLUMNS, TRADE_ROWS, TRADE_SQUARE_WIDTH, TRADE_SQUARE_HEIGHT, mousePos);
                 if (dropSlot.X >= 0 && CanPlaceAt(_myGrid, dropSlot, _draggedItem))
                 {
                     PlaceDraggedItem(dropSlot);
@@ -1402,9 +1449,9 @@ namespace Client.Main.Controls.UI.Game.Trade
 
             // Check drop back to inventory
             var inventory = InventoryControl.Instance;
-            if (!dropped && inventory != null && inventory.Visible && inventory.DisplayRectangle.Contains(mousePos))
+            if (!dropped && inventory != null && inventory.Visible && inventory.DisplayRectangle.Contains(rawMouse))
             {
-                Point invSlot = inventory.GetSlotAtScreenPositionPublic(mousePos);
+                Point invSlot = inventory.GetSlotAtScreenPositionPublic(rawMouse);
                 if (invSlot.X >= 0 && inventory.CanPlaceAt(invSlot, _draggedItem))
                 {
                     // Calculate trade slot and target inventory slot
@@ -1927,13 +1974,13 @@ namespace Client.Main.Controls.UI.Game.Trade
         // HELPERS
         // ═══════════════════════════════════════════════════════════════
         private Rectangle Translate(Rectangle rect)
-            => new(DisplayRectangle.X + rect.X, DisplayRectangle.Y + rect.Y, rect.Width, rect.Height);
+            => new(LayoutRectangle.X + rect.X, LayoutRectangle.Y + rect.Y, rect.Width, rect.Height);
 
         private InventoryItem GetItemAt(Point mousePos, List<InventoryItem> items, Rectangle gridRect)
         {
-            if (!DisplayRectangle.Contains(mousePos)) return null;
+            if (!LayoutRectangle.Contains(mousePos)) return null;
 
-            Point gridOrigin = new(DisplayRectangle.X + gridRect.X, DisplayRectangle.Y + gridRect.Y);
+            Point gridOrigin = new(LayoutRectangle.X + gridRect.X, LayoutRectangle.Y + gridRect.Y);
 
             foreach (var item in items)
             {

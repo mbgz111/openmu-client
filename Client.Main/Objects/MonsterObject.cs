@@ -374,7 +374,7 @@ namespace Client.Main.Objects
             // Show monster labels only when hovered or when HP bar is available.
             // This matches expected clutter reduction while still keeping combat readability.
             bool showByHover = Constants.SHOW_NAMES_ON_HOVER && IsMouseHover;
-            bool showByHealth = _hasHealthFraction;
+            bool showByHealth = _hasHealthFraction && Constants.SHOW_MONSTER_INFO;
             if (!showByHover && !showByHealth)
                 return;
 
@@ -389,7 +389,7 @@ namespace Client.Main.Objects
             if (!OverheadNameplateRenderer.TryProject(BoundingBoxWorld, NameplateHeightOffset, out var screen))
                 return;
 
-            float? hp = _hasHealthFraction ? _healthFraction : null;
+            float? hp = showByHealth ? _healthFraction : null;
             OverheadNameplateRenderer.EnqueueNameplate(font, screen, name, hp, Constants.RENDER_SCALE);
         }
 

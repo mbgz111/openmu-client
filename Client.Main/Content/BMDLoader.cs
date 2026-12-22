@@ -467,6 +467,30 @@ namespace Client.Main.Content
                     return embeddedModelTask;
                 }
 
+                // New style: a Lorencia object (Object1/<name>.bmd) remade in the painted style and shipped as
+                // Assets/NewModels/Lorencia/<name>.bmd (textures in Assets/Remaster/Lorencia) is used in its place.
+                if (Constants.NEW_MODELS && Constants.REMASTERED_TEXTURES &&
+                    normalizedPath.StartsWith("Object1/", StringComparison.OrdinalIgnoreCase))
+                {
+                    string remade = NewModelPrefix + "Lorencia/" + normalizedPath["Object1/".Length..];
+                    if (typeof(BMDLoader).Assembly.GetManifestResourceInfo(remade) != null)
+                        normalizedPath = remade;
+                }
+
+                // New models shipped inside the client (Assets/NewModels), with their textures in Assets/Remaster.
+                if (normalizedPath.StartsWith(NewModelPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (_bmds.TryGetValue(normalizedPath, out Task<BMD> newModelTask))
+                        return newModelTask;
+
+                    newModelTask = LoadEmbeddedModelAsync(
+                        () => typeof(BMDLoader).Assembly.GetManifestResourceStream(normalizedPath)
+                            ?? throw new FileNotFoundException(normalizedPath),
+                        normalizedPath, textureFolder);
+                    _bmds.Add(normalizedPath, newModelTask);
+                    return newModelTask;
+                }
+
                 path = GetActualPath(Path.Combine(Constants.DataPath, path));
                 if (_bmds.TryGetValue(path, out Task<BMD> modelTask))
                 {
@@ -587,11 +611,16 @@ namespace Client.Main.Content
             }
         }
 
-        private async Task<BMD> LoadEmbeddedPlayerAsync(string path, string textureFolder)
+        public const string NewModelPrefix = "NewModels/";
+
+        private Task<BMD> LoadEmbeddedPlayerAsync(string path, string textureFolder) =>
+            LoadEmbeddedModelAsync(() => EmbeddedS6Data.Open("player.bmd"), path, textureFolder);
+
+        private async Task<BMD> LoadEmbeddedModelAsync(Func<Stream> open, string path, string textureFolder)
         {
             try
             {
-                using var stream = EmbeddedS6Data.Open("player.bmd");
+                using var stream = open();
                 var asset = await _reader.Load(stream);
 
                 if (_blendingConfig.TryGetValue(path, out var meshConfig))
@@ -624,7 +653,7 @@ namespace Client.Main.Content
             }
             catch (Exception e)
             {
-                _logger?.LogError(e, "Failed to load embedded player model");
+                _logger?.LogError(e, "Failed to load embedded model {Path}", path);
                 return null;
             }
         }

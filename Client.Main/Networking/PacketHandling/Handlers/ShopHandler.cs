@@ -277,6 +277,12 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                 {
                     MuGame.ScheduleOnMainThread(() => DelgadoLuckyCoinWindow.Instance.Open());
                 }
+                else if (resp.Window == NpcWindowResponse.NpcWindow.DoorkeeperTitusDuelWatch
+                    && Controls.UI.Game.OriginalDuelWatchWindow.Usable)
+                {
+                    MuGame.ScheduleOnMainThread(() => Controls.UI.Game.OriginalDuelWatchWindow.TryShow(
+                        MuGame.Instance?.ActiveScene as Client.Main.Scenes.BaseScene));
+                }
                 else if (resp.Window == NpcWindowResponse.NpcWindow.CastleSeniorNPC)
                 {
                     MuGame.ScheduleOnMainThread(() => Controls.UI.Game.CastleSiege.CastleSiegeSeniorWindow.Instance.Show());

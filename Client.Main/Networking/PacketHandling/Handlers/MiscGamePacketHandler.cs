@@ -151,6 +151,17 @@ namespace Client.Main.Networking.PacketHandling.Handlers
 
                 MuGame.ScheduleOnMainThread(() =>
                 {
+                    // Original interface: the duel window of the game data.
+                    if (Client.Main.Controls.UI.Game.OriginalDuelWindow.TryShow(
+                            MuGame.Instance?.ActiveScene as Client.Main.Scenes.BaseScene,
+                            requesterName,
+                            () => _ = _characterService.SendDuelResponseAsync(true, requesterId, requesterName),
+                            () => _ = _characterService.SendDuelResponseAsync(false, requesterId, requesterName)))
+                    {
+                        SoundController.Instance.PlayBuffer("Sound/iDuelWindow.wav");
+                        return;
+                    }
+
                     var dialog = RequestDialog.Show(
                         $"{requesterName} has challenged you to a duel.",
                         onAccept: () =>

@@ -214,6 +214,21 @@ namespace Client.Main.Networking
             }
         }
 
+        /// <summary>The game server chosen in the server list, or null before a choice.</summary>
+        public ushort? SelectedServerId { get; private set; }
+
+        /// <summary>Name of the chosen game server as the server list shows it.</summary>
+        public string SelectedServerName
+        {
+            get
+            {
+                if (SelectedServerId is not { } id)
+                    return string.Empty;
+                string name = _serverList.FirstOrDefault(s => s.ServerId == id)?.ServerName;
+                return string.IsNullOrEmpty(name) ? $"Server {id}" : name;
+            }
+        }
+
         /// <summary>
         /// Gets a read-only view of the currently cached server list.
         /// </summary>
@@ -337,6 +352,7 @@ namespace Client.Main.Networking
 
         public async Task RequestGameServerConnectionAsync(ushort serverId)
         {
+            SelectedServerId = serverId;
             if (_currentState >= ClientConnectionState.RequestingConnectionInfo && _currentState < ClientConnectionState.InGame)
             {
                 _logger.LogWarning("RequestGameServerConnectionAsync called while already connecting/connected to GS or requesting info. Ignoring request for ServerId: {ServerId}. CurrentState: {State}", serverId, _currentState);

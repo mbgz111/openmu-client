@@ -46,7 +46,7 @@ namespace Client.Main.Scenes
                 }
             }
 
-            if (LahapJewelMixControl.Instance.Visible)
+            if (LahapJewelMixControl.Instance.IsOpen)
             {
                 LahapJewelMixControl.Instance.CloseWindow();
                 npcClosed = true;
@@ -74,7 +74,7 @@ namespace Client.Main.Scenes
 
         public void OnHeroTookDamage(object sender, EventArgs e)
         {
-            if (LahapJewelMixControl.Instance.Visible)
+            if (LahapJewelMixControl.Instance.IsOpen)
                 LahapJewelMixControl.Instance.CloseWindow();
 
             if (VaultControl.Instance.Visible)

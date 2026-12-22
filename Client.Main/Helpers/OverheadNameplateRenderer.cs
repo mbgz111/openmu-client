@@ -12,8 +12,11 @@ namespace Client.Main.Helpers
         private readonly struct QueuedNameplate
         {
             public QueuedNameplate(SpriteFont font, Vector3 screen, string name, float? healthFraction, float renderScale,
-                bool hoverLabel = false)
+                bool hoverLabel = false, bool playerPlate = false, string guildLine = null, int gensMark = -1)
             {
+                GensMark = gensMark;
+                PlayerPlate = playerPlate;
+                GuildLine = guildLine;
                 Font = font;
                 Screen = screen;
                 Name = name;
@@ -28,6 +31,9 @@ namespace Client.Main.Helpers
             public float? HealthFraction { get; }
             public float RenderScale { get; }
             public bool HoverLabel { get; }
+            public bool PlayerPlate { get; }
+            public string GuildLine { get; }
+            public int GensMark { get; }
         }
 
         // 13 px: an ArialUi size, so the glyphs are drawn 1:1 (scaled glyphs go soft and uneven).
@@ -43,6 +49,8 @@ namespace Client.Main.Helpers
         private const int BarSegments = 8;
         private const int MaxRetainedQueueCapacity = 512;
         private static readonly List<QueuedNameplate> s_queue = new(256);
+        private static readonly (string Text, Color Color)[] s_originalLine = new (string, Color)[1];
+
         public static int LastFrameQueuedNameplates { get; private set; }
 
         private static class Theme
@@ -114,12 +122,24 @@ namespace Client.Main.Helpers
         /// Queues the hover name of an NPC/player. Like the nameplates it is drawn with the interface, at the window's
         /// resolution, so render scale neither blurs nor resizes the text.
         /// </summary>
-        public static void EnqueueHoverLabel(Vector3 screen, string name, float renderScale)
+        public static void EnqueueHoverLabel(Vector3 screen, string name, float renderScale, int gensMark = -1)
         {
             if (string.IsNullOrWhiteSpace(name))
                 return;
 
-            s_queue.Add(new QueuedNameplate(null, screen, name, null, renderScale, hoverLabel: true));
+            s_queue.Add(new QueuedNameplate(null, screen, name, null, renderScale, hoverLabel: true, gensMark: gensMark));
+        }
+
+        /// <summary>
+        /// Queues the name and life bar that stay above the own character in the Original interface (the game's
+        /// "Character Info"). Nothing is drawn for it in the other interfaces.
+        /// </summary>
+        public static void EnqueuePlayerPlate(Vector3 screen, string name, string guildLine, float healthFraction, float renderScale, int gensMark = -1)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return;
+
+            s_queue.Add(new QueuedNameplate(null, screen, name, healthFraction, renderScale, playerPlate: true, guildLine: guildLine, gensMark: gensMark));
         }
 
         /// <param name="targetScale">Size of the target drawn into relative to the scene target the positions were
@@ -152,6 +172,32 @@ namespace Client.Main.Helpers
                     var screen = entry.Screen;
                     screen.X *= targetScale;
                     screen.Y *= targetScale;
+                    if (Client.Main.Controls.UI.Gfx.GfxOverhead.Ready)
+                    {
+                        // Original interface: names without a box and the health bar of the game's own file.
+                        var at = new Vector2(screen.X, screen.Y);
+                        if (entry.PlayerPlate)
+                        {
+                            Client.Main.Controls.UI.Gfx.GfxOverhead.DrawPlayer(spriteBatch, at, entry.GuildLine, entry.Name, entry.HealthFraction ?? 1f, entry.GensMark);
+                        }
+                        else if (entry.HoverLabel)
+                        {
+                            s_originalLine[0] = (entry.Name, new Color(176, 224, 230));
+                            Client.Main.Controls.UI.Gfx.GfxOverhead.DrawName(spriteBatch, at, s_originalLine);
+                            Client.Main.Controls.UI.Gfx.GfxOverhead.DrawGensMark(spriteBatch, Client.Main.Controls.UI.Gfx.GfxOverhead.ToVirtual(at), entry.GensMark);
+                        }
+                        else
+                        {
+                            at.Y -= BaseBarOffsetY * entry.RenderScale * targetScale;
+                            Client.Main.Controls.UI.Gfx.GfxOverhead.DrawMonster(spriteBatch, at, entry.Name, entry.HealthFraction);
+                        }
+
+                        continue;
+                    }
+
+                    if (entry.PlayerPlate)
+                        continue;   // only the Original interface has it
+
                     if (entry.HoverLabel)
                     {
                         DrawHoverLabel(spriteBatch, screen, entry.Name, entry.RenderScale * targetScale);

@@ -67,7 +67,11 @@ namespace Client.Main.Controls.UI.Game.CashShop
             _giftText = AddField(Pad + 158, GiftY, Width - Pad * 2 - 158, GiftTextLength);
             _shop.OpenStateReceived += OnOpenState;
             _shop.ResultReceived += OnResult;
+            OriginalWindow = new OriginalCashShopWindow(shop);
         }
+
+        /// <summary>The shop of the Original interface; the scene holds it beside this window.</summary>
+        internal OriginalCashShopWindow OriginalWindow { get; }
 
         public override void Dispose()
         {
@@ -90,6 +94,12 @@ namespace Client.Main.Controls.UI.Game.CashShop
         /// <summary>X: asks the server to open the shop (safezone only); the window shows on its answer.</summary>
         public void ToggleShop()
         {
+            if (OriginalCashShopWindow.Usable && !Visible)
+            {
+                OriginalWindow.Toggle();
+                return;
+            }
+
             if (Visible)
             {
                 Hide();

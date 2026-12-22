@@ -44,10 +44,14 @@ namespace Client.Main.Controls.UI.Game
 
         private static int GRID_WIDTH => SHOP_COLUMNS * SHOP_SQUARE_WIDTH;
         private static int GRID_HEIGHT => SHOP_ROWS * SHOP_SQUARE_HEIGHT;
-        private static int WINDOW_WIDTH => IsSeason6
+        private static int WINDOW_WIDTH => IsOriginal
+            ? OriginalWidth
+            : IsSeason6
             ? NpcShopLayout.PanelW
             : GRID_WIDTH + OrnateSidePad * 2;
-        private int WindowHeight => IsSeason6
+        private int WindowHeight => IsOriginal
+            ? OriginalHeight
+            : IsSeason6
             ? NpcShopLayout.PanelH
             : OrnateGridTop + GRID_HEIGHT + 14 + (_isRepairShop ? OrnateButtonRow : 0) + OrnateFooterHeight + 12;
 
@@ -187,6 +191,12 @@ namespace Client.Main.Controls.UI.Game
 
         private void BuildLayoutMetrics()
         {
+            if (IsOriginal)
+            {
+                BuildOriginalLayout();
+                return;
+            }
+
             if (IsSeason6)
             {
                 _headerRect = new Rectangle(0, 0, NpcShopLayout.PanelW, NpcShopLayout.DragBarH);
@@ -427,6 +437,12 @@ namespace Client.Main.Controls.UI.Game
 
             try
             {
+                if (IsOriginal)
+                {
+                    DrawOriginalShop(spriteBatch);
+                    return;
+                }
+
                 if (!IsSeason6)
                 {
                     DrawOrnateShop(spriteBatch);
@@ -959,7 +975,9 @@ namespace Client.Main.Controls.UI.Game
         private void UpdateHoverState()
         {
             var mousePos = MuGame.Instance.UiMouseState.Position;
-            _hoveredSlot = ItemGridRenderHelper.GetSlotAtScreenPosition(DisplayRectangle, _gridRect, SHOP_COLUMNS, SHOP_ROWS, SHOP_SQUARE_WIDTH, SHOP_SQUARE_HEIGHT, mousePos);
+            _hoveredSlot = IsOriginal
+                ? OriginalSlotAt(mousePos)
+                : ItemGridRenderHelper.GetSlotAtScreenPosition(DisplayRectangle, _gridRect, SHOP_COLUMNS, SHOP_ROWS, SHOP_SQUARE_WIDTH, SHOP_SQUARE_HEIGHT, mousePos);
             _hoveredItem = GetItemAt(mousePos);
         }
 
@@ -974,6 +992,7 @@ namespace Client.Main.Controls.UI.Game
         {
             mousePos = PointerForHitTest(mousePos);
             if (!DisplayRectangle.Contains(mousePos)) return null;
+            if (IsOriginal) return OriginalItemAt(mousePos);
 
             Point gridOrigin = new(DisplayRectangle.X + _gridRect.X, DisplayRectangle.Y + _gridRect.Y);
 

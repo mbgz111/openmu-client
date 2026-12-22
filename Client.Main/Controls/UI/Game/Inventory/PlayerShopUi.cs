@@ -42,10 +42,17 @@ namespace Client.Main.Controls.UI.Game.Inventory
         /// Converts a cursor position to the top-left cell of an item centered under the cursor,
         /// matching how <see cref="PickedItemRenderer"/> draws a dragged item.
         /// </summary>
+        /// <summary>True when the shop windows are the game's own (Original interface and the file is in the game data).</summary>
+        public static bool IsOriginal => OriginalStoreFrame.Usable;
+
+        /// <summary>Side of a cell of a grid on screen: the game's own window has smaller cells.</summary>
+        public static int CellOf(Rectangle grid) => grid.Width / Columns;
+
         public static Point CellUnderCursor(Rectangle grid, Point mouse, int width, int height)
         {
-            float x = (mouse.X - grid.X) / (float)Cell - (width - 1) / 2f;
-            float y = (mouse.Y - grid.Y) / (float)Cell - (height - 1) / 2f;
+            float cellSize = CellOf(grid);
+            float x = (mouse.X - grid.X) / cellSize - (width - 1) / 2f;
+            float y = (mouse.Y - grid.Y) / cellSize - (height - 1) / 2f;
             return new Point((int)MathF.Floor(x), (int)MathF.Floor(y));
         }
 
@@ -54,7 +61,10 @@ namespace Client.Main.Controls.UI.Game.Inventory
                cell.X + width <= Columns && cell.Y + height <= Rows;
 
         public static Rectangle CellRect(Rectangle grid, Point cell, int width, int height)
-            => new(grid.X + cell.X * Cell, grid.Y + cell.Y * Cell, width * Cell, height * Cell);
+        {
+            int size = CellOf(grid);
+            return new Rectangle(grid.X + cell.X * size, grid.Y + cell.Y * size, width * size, height * size);
+        }
 
         // ─────────────────────────────── Formatting ───────────────────────────────
 
@@ -133,14 +143,28 @@ namespace Client.Main.Controls.UI.Game.Inventory
 
         // ─────────────────────────────── Text ───────────────────────────────
 
+        /// <summary>
+        /// Scale of the texts while a leftover window is drawn inside the game's own frame, where the words are
+        /// smaller than in the client's own windows. 1 everywhere else.
+        /// </summary>
+        public static float TextScale { get; set; } = 1f;
+
         public static Vector2 Measure(string text, float size)
         {
+            size *= TextScale;
             var font = GraphicsManager.GetUiFont(size, out float scale);
             return font == null || string.IsNullOrEmpty(text) ? Vector2.Zero : font.MeasureString(text) * scale;
         }
 
         public static void DrawText(SpriteBatch sb, string text, Vector2 position, Color color, float size, float alpha = 1f, bool shadow = true)
         {
+            if (TextScale != 1f)
+            {
+                // Smaller words stay in the middle of the line they were placed for.
+                position.Y += size * (1f - TextScale) * 0.55f;
+                size *= TextScale;
+            }
+
             var font = GraphicsManager.GetUiFont(size, out float scale);
             if (font == null || string.IsNullOrEmpty(text)) return;
             position = new Vector2(MathF.Round(position.X), MathF.Round(position.Y));
@@ -152,7 +176,8 @@ namespace Client.Main.Controls.UI.Game.Inventory
         public static void DrawTextCentered(SpriteBatch sb, string text, Rectangle area, Color color, float size, float alpha = 1f)
         {
             var measured = Measure(text, size);
-            DrawText(sb, text, new Vector2(area.X + (area.Width - measured.X) / 2f, area.Y + (area.Height - measured.Y) / 2f), color, size, alpha);
+            float lineOffset = TextScale != 1f ? size * (1f - TextScale) * 0.55f : 0f;
+            DrawText(sb, text, new Vector2(area.X + (area.Width - measured.X) / 2f, area.Y + (area.Height - measured.Y) / 2f - lineOffset), color, size, alpha);
         }
 
         /// <summary>Shortens text with an ellipsis so it fits in <paramref name="maxWidth"/> pixels.</summary>
@@ -169,11 +194,39 @@ namespace Client.Main.Controls.UI.Game.Inventory
 
         // ─────────────────────────────── Chrome ───────────────────────────────
 
-        public static void DrawWindow(SpriteBatch sb, Rectangle rect, float alpha) => OrnateDraw.Window(sb, rect, alpha);
+        /// <summary>True when the leftover windows of the client are drawn with the game's own window art.</summary>
+        public static bool GameChrome => Client.Main.Controls.UI.Gfx.GfxChrome.Ready;
+
+        public static void DrawWindow(SpriteBatch sb, Rectangle rect, float alpha)
+        {
+            if (GameChrome)
+                Client.Main.Controls.UI.Gfx.GfxChrome.DrawWindow(sb, rect, alpha);
+            else
+                OrnateDraw.Window(sb, rect, alpha);
+        }
 
         /// <summary>Gold title (and muted subtitle) centred in the header, with an ornamental divider under it.</summary>
         public static void DrawHeader(SpriteBatch sb, Rectangle header, string title, string? subtitle, float alpha)
         {
+            if (GameChrome)
+            {
+                // The frame of the game has its own line under the title: gold title, grey line of state below it.
+                float size = Client.Main.Controls.UI.Gfx.GfxChrome.TextSize;
+                title = Client.Main.Controls.UI.Gfx.GfxChrome.Caption(title);
+                string shown = Ellipsize(title, size, header.Width - 60);
+                Vector2 measure = OrnateDraw.Measure(shown, size);
+                float top = header.Y + (subtitle != null ? 7 : 13);
+                OrnateDraw.Text(sb, shown, new Vector2(header.Center.X - measure.X / 2f, top), size, Client.Main.Controls.UI.Gfx.GfxChrome.Gold, alpha);
+                if (subtitle != null)
+                {
+                    string state = Ellipsize(subtitle, size, header.Width - 60);
+                    Vector2 stateSize = OrnateDraw.Measure(state, size);
+                    OrnateDraw.Text(sb, state, new Vector2(header.Center.X - stateSize.X / 2f, top + measure.Y + 1), size, Client.Main.Controls.UI.Gfx.GfxChrome.Dim, alpha);
+                }
+
+                return;
+            }
+
             const float titleSize = 15f, subtitleSize = 12f;
             float maxWidth = header.Width - 84;
             title = Ellipsize(title, titleSize, maxWidth);
@@ -193,18 +246,49 @@ namespace Client.Main.Controls.UI.Game.Inventory
         }
 
         public static void DrawCloseButton(SpriteBatch sb, Rectangle rect, bool hovered, float alpha)
-            => OrnateWidgets.CloseButton(sb, rect, hovered, alpha);
+        {
+            if (GameChrome)
+                Client.Main.Controls.UI.Gfx.GfxChrome.DrawClose(sb, rect, hovered, alpha);
+            else
+                OrnateWidgets.CloseButton(sb, rect, hovered, alpha);
+        }
 
         /// <summary>Recessed panel (summaries, editor area); the colour argument is kept for callers and ignored.</summary>
         public static void DrawPanel(SpriteBatch sb, Rectangle rect, Color background, float alpha)
         {
+            if (GameChrome && Client.Main.Controls.UI.Gfx.GfxTooltip.Ready)
+            {
+                // The text box of the game, as its own windows use for lists and notes.
+                Client.Main.Controls.UI.Gfx.GfxTooltip.DrawFrame(sb, rect, alpha);
+                return;
+            }
+
             OrnateDraw.Inset(sb, rect, alpha, 0.4f);
             UiDrawHelper.DrawBorder(sb, new Rectangle(rect.X - 1, rect.Y - 1, rect.Width + 2, rect.Height + 2), OrnateItemUi.Rim * (0.8f * alpha));
+        }
+
+        /// <summary>
+        /// Panel of a note on the screen outside any window (event state, siege): the text box of the game in the
+        /// Original interface, <see cref="DrawPanel"/> otherwise.
+        /// </summary>
+        public static void DrawHudPanel(SpriteBatch sb, Rectangle rect, Color background, float alpha)
+        {
+            if (UiThemeManager.CurrentId == UiThemeId.Original && Client.Main.Controls.UI.Gfx.GfxTooltip.Ready)
+                Client.Main.Controls.UI.Gfx.GfxTooltip.DrawFrame(sb, rect, 1f);
+            else
+                DrawPanel(sb, rect, background, alpha);
         }
 
         /// <summary>Ornate button: the crimson plate for positive actions (open, confirm), the bronze one for the rest.</summary>
         public static void DrawButton(SpriteBatch sb, Rectangle rect, string text, bool hovered, bool enabled, Color accent, float alpha, float textSize = 13f)
         {
+            if (GameChrome)
+            {
+                bool pressed = hovered && MuGame.Instance.UiMouseState.LeftButton == Microsoft.Xna.Framework.Input.ButtonState.Pressed;
+                Client.Main.Controls.UI.Gfx.GfxChrome.DrawButton(sb, rect, text, hovered, enabled, alpha, pressed);
+                return;
+            }
+
             var state = new WidgetState(Hover: hovered, Disabled: !enabled);
             if (accent == ModernHudTheme.Success)
                 OrnateWidgets.PrimaryButton(sb, rect, text, state, alpha);
@@ -217,7 +301,11 @@ namespace Client.Main.Controls.UI.Game.Inventory
             => OrnateItemUi.StatusGem(sb, rect, color == ModernHudTheme.Success, text, alpha);
 
         public static void DrawGrid(SpriteBatch sb, Rectangle grid, float alpha)
-            => OrnateItemUi.Grid(sb, grid, Columns, Rows, Cell, alpha);
+        {
+            // The game's own window has the cells in its frame.
+            if (!IsOriginal)
+                OrnateItemUi.Grid(sb, grid, Columns, Rows, Cell, alpha);
+        }
 
         public static void DrawFootprint(SpriteBatch sb, Rectangle grid, Point cell, int width, int height, bool valid, float alpha)
         {
@@ -250,20 +338,26 @@ namespace Client.Main.Controls.UI.Game.Inventory
             var pixel = GraphicsManager.Instance.Pixel;
             if (pixel == null) return;
 
-            OrnateItemUi.ItemBacking(sb, rect, hovered ? OrnateStyle.Gold : RarityColor(item), alpha);
+            // The game's own window shows the item on the bare cells, lit while the pointer is on it.
+            bool original = IsOriginal;
+            if (!original)
+                OrnateItemUi.ItemBacking(sb, rect, hovered ? OrnateStyle.Gold : RarityColor(item), alpha);
+            else if (hovered)
+                sb.Draw(pixel, rect, ItemGridRenderHelper.OriginalSlotHover * alpha);
 
             var texture = textures.Resolve(item, rect.Width, rect.Height, hovered, gameTime);
-            Color tint = Color.White * (dimmed ? 0.45f : 1f) * alpha;
+            // On the bare cells a dimmed dark item disappears: the item box already says when Zen is short.
+            Color tint = Color.White * (dimmed && !original ? 0.45f : 1f) * alpha;
             if (texture != null)
                 sb.Draw(texture, rect, tint);
-            else
+            else if (!original)
                 ItemGridRenderHelper.DrawItemPlaceholder(sb, pixel, GraphicsManager.Instance.Font, rect, item,
                     ModernHudTheme.BgLight * alpha, ModernHudTheme.TextGray * 0.8f * alpha);
 
             if (item.Definition.BaseDurability == 0 && item.Definition.MagicDurability == 0 && item.Durability > 1)
                 ItemGridRenderHelper.DrawItemStackCount(sb, GraphicsManager.Instance.Font, rect, item.Durability, ModernHudTheme.TextGold, alpha);
 
-            if (item.Details.Level > 0)
+            if (item.Details.Level > 0 && !original)
                 ItemGridRenderHelper.DrawItemLevelBadge(sb, pixel, GraphicsManager.Instance.Font, rect, item.Details.Level,
                     level => level >= 9 ? ModernHudTheme.Danger : level >= 7 ? ModernHudTheme.Accent :
                              level >= 4 ? ModernHudTheme.AccentDim : ModernHudTheme.TextGray,
@@ -275,6 +369,14 @@ namespace Client.Main.Controls.UI.Game.Inventory
         {
             var pixel = GraphicsManager.Instance.Pixel;
             if (pixel == null) return;
+
+            if (IsOriginal)
+            {
+                // The game's own window tells the price in the item box; an item without one keeps its red rim.
+                if (!price.HasValue)
+                    UiDrawHelper.DrawBorder(sb, itemRect, ModernHudTheme.Danger * 0.8f * alpha);
+                return;
+            }
 
             string text = price.HasValue ? FormatZenShort(price.Value) : "NO PRICE";
             Color color = overrideColor ?? (price.HasValue ? GetPriceColor(price.Value) : ModernHudTheme.Danger);

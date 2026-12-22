@@ -87,8 +87,10 @@ namespace Client.Main.Controls.UI.Game
                 return;
             }
 
+            // Original interface: the panel of the game draws the skills and takes the clicks.
+            Interactive = !Hud.OriginalIllusionTempleInfo.Usable;
             base.Update(gameTime);
-            _hovered = IsMouseOver ? ButtonAt(MuGame.Instance.UiMouseState.Position) : -1;
+            _hovered = Interactive && IsMouseOver ? ButtonAt(MuGame.Instance.UiMouseState.Position) : -1;
 
             if (Scene?.IsTextInputActive != true)
             {
@@ -105,6 +107,13 @@ namespace Client.Main.Controls.UI.Game
             if (ArmedSkill == skill) ArmedSkill = 0; // second click disarms
             else Cast(skill);
             return true;
+        }
+
+        /// <summary>A click on a skill: casts it, or disarms it when it was waiting for its target.</summary>
+        internal void Press(ushort skill)
+        {
+            if (ArmedSkill == skill) ArmedSkill = 0;
+            else Cast(skill);
         }
 
         private void Cast(ushort skill) => (Scene as GameScene)?.SkillController?.TryCastIllusionTempleSkill(skill);
@@ -127,7 +136,7 @@ namespace Client.Main.Controls.UI.Game
 
         public override void Draw(GameTime gameTime)
         {
-            if (!Visible || Status != GameControlStatus.Ready) return;
+            if (!Visible || Status != GameControlStatus.Ready || Hud.OriginalIllusionTempleInfo.Usable) return;
 
             var sb = GraphicsManager.Instance.Sprite;
             var pixel = GraphicsManager.Instance.Pixel;

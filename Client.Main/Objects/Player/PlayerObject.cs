@@ -168,6 +168,28 @@ namespace Client.Main.Objects.Player
         {
             var guilds = _networkManager?.GetGuildManager();
             var charState = _networkManager?.GetCharacterState();
+            if (IsMainWalker && Constants.SHOW_CHARACTER_INFO && charState != null && !string.IsNullOrEmpty(Name)
+                && Client.Main.Controls.UI.Gfx.GfxOverhead.Ready)
+            {
+                // Original interface: the own name and life bar stay above the head (the game's "Character Info").
+                if (Client.Main.Helpers.OverheadNameplateRenderer.TryProject(BoundingBoxWorld, 20f, out Vector3 own))
+                {
+                    string ownGuild = null;
+                    if (guilds != null && guilds.TryGetPlayerGuild(charState.Id, out var mine, out var myRole) && mine != null)
+                    {
+                        string myRoleName = Client.Main.Controls.UI.Game.Guild.OriginalGuildPositionWindow.PositionName(myRole); // the game's own names
+                        ownGuild = myRoleName.Length > 0 ? $"[{mine.Name}] {myRoleName}" : $"[{mine.Name}]";
+                    }
+
+                    float life = charState.MaximumHealth > 0 ? Math.Clamp(charState.CurrentHealth / (float)charState.MaximumHealth, 0f, 1f) : 0f;
+                    var ownGens = _networkManager.GetGensManager();
+                    int ownMark = Client.Main.Controls.UI.Gfx.GfxOverhead.GensMarkFrame((int)ownGens.Gens, ownGens.Rank);
+                    Client.Main.Helpers.OverheadNameplateRenderer.EnqueuePlayerPlate(own, Name, ownGuild, life, Constants.RENDER_SCALE, ownMark);
+                }
+
+                return;
+            }
+
             if (guilds == null || charState == null)
             {
                 base.DrawHoverName();
@@ -192,7 +214,9 @@ namespace Client.Main.Objects.Player
             if (screen.Z < 0f || screen.Z > 1f)
                 return;
 
-            string roleName = GuildManager.GetRoleName(role);
+            string roleName = Client.Main.Controls.UI.Gfx.GfxOverhead.Ready
+                ? Client.Main.Controls.UI.Game.Guild.OriginalGuildPositionWindow.PositionName(role)
+                : GuildManager.GetRoleName(role);
             string guildLine = roleName.Length > 0 ? $"[{guild.Name}] {roleName}" : $"[{guild.Name}]";
 
             font = GraphicsManager.GetScreenFont(Constants.BASE_FONT_SIZE * 0.4f * Constants.RENDER_SCALE, out float scale);
@@ -214,6 +238,22 @@ namespace Client.Main.Objects.Player
             var pixel = GraphicsManager.Instance.Pixel;
             if (pixel == null || pixel.IsDisposed)
                 return;
+
+            if (Client.Main.Controls.UI.Gfx.GfxOverhead.Ready)
+            {
+                // Original interface: the two lines without a box, the mark before the guild line.
+                var lines = new (string Text, Color Color)[] { (guildLine, guildText), (Name, nameText) };
+                float top = Client.Main.Controls.UI.Gfx.GfxOverhead.DrawName(sb, new Vector2(screen.X, screen.Y), lines);
+                Vector2 middle = Client.Main.Controls.UI.Gfx.GfxOverhead.ToVirtual(new Vector2(screen.X, screen.Y));
+                if (_networkManager.GetGensManager().TryGetPlayerGens(id, out var memberGens, out uint memberRank))
+                    Client.Main.Controls.UI.Gfx.GfxOverhead.DrawGensMark(sb, middle, Client.Main.Controls.UI.Gfx.GfxOverhead.GensMarkFrame((int)memberGens, memberRank));
+                Vector2 lineSize = Client.Main.Controls.UI.Ornate.OrnateDraw.Measure(guildLine, Client.Main.Controls.UI.Gfx.GfxOverhead.FontSize);
+                int side = Math.Max(8, (int)lineSize.Y - 2);
+                var mark = new Rectangle((int)(middle.X - lineSize.X / 2f) - side - 3, (int)top + 1, side, side);
+                using (new SpriteBatchScope(sb, SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, transform: Client.Main.Controllers.UiScaler.SpriteTransform))
+                    GuildMarkTextureCache.Draw(sb, GuildMarkTextureCache.Get(guild), mark);
+                return;
+            }
 
             var markRect = new Rectangle(box.X + 4, box.Y + 2 + (lineHeight - markSize) / 2, markSize, markSize);
             var guildPos = new Vector2(markRect.Right + 4, box.Y + 2);
@@ -257,6 +297,16 @@ namespace Client.Main.Objects.Player
                 anchor, Camera.Instance.Projection, Camera.Instance.View, Matrix.Identity);
             if (screen.Z < 0f || screen.Z > 1f)
                 return;
+
+            if (Client.Main.Controls.UI.Gfx.GfxOverhead.Ready)
+            {
+                // Original interface: the store tag of the game's own file, above the name.
+                string owner = IsMainWalker ? charState.Name : Name;
+                float raise = (IsMouseHover ? 34f : 6f) * Constants.RENDER_SCALE;
+                if (Client.Main.Controls.UI.Gfx.GfxOverhead.DrawStore(sb, new Vector2(screen.X, screen.Y - raise),
+                        Client.Main.Core.Utilities.GlobalText.Get(1104)?.Trim() is { Length: > 0 } word ? word : "[Store]", owner ?? string.Empty, title))
+                    return;
+            }
 
             font = GraphicsManager.GetScreenFont(Constants.BASE_FONT_SIZE * 0.42f * Constants.RENDER_SCALE, out float scale);
             Vector2 size = font.MeasureString(title) * scale;
@@ -382,6 +432,37 @@ namespace Client.Main.Objects.Player
         }
 
         // ───────────────────────────────── LOADING ─────────────────────────────────
+        private static Task<BMD> _newSoulMasterBody;
+
+        /// <summary>
+        /// Stylised rework: the Soul Master family wears one new full-body model, bound to the
+        /// original player skeleton, so every original animation still drives it. It takes the
+        /// armour slot; the other body parts are hidden.
+        /// </summary>
+        private void ApplyNewStyleBody()
+        {
+            if (CharacterClass is not (CharacterClassNumber.SoulMaster or CharacterClassNumber.GrandMaster)
+                || Armor == null)
+                return;
+
+            _newSoulMasterBody ??= BMDLoader.Instance.Prepare("NewModels/SoulMaster.bmd");
+            if (!_newSoulMasterBody.IsCompletedSuccessfully || _newSoulMasterBody.Result == null)
+                return;
+
+            var body = _newSoulMasterBody.Result;
+            if (Armor.Model != body)
+                Armor.Model = body;
+            // The painted texture already carries the look: no upgrade glow on top of it.
+            if (Armor.ItemLevel != 0) Armor.ItemLevel = 0;
+            if (Armor.IsExcellentItem) Armor.IsExcellentItem = false;
+            if (Armor.IsAncientItem) Armor.IsAncientItem = false;
+            if (Helm != null) Helm.Hidden = true;
+            if (HelmMask != null) HelmMask.Hidden = true;
+            if (Pants != null) Pants.Hidden = true;
+            if (Gloves != null) Gloves.Hidden = true;
+            if (Boots != null) Boots.Hidden = true;
+        }
+
         public override async Task Load()
         {
             Model = await BMDLoader.Instance.Prepare("Player/Player.bmd");
@@ -1612,6 +1693,9 @@ namespace Client.Main.Objects.Player
 
         public override void Update(GameTime gameTime)
         {
+            if (Constants.NEW_CHARACTER_MODELS)
+                ApplyNewStyleBody();
+
             if (IsMainWalker)
             {
                 var scene = MuGame.Instance.ActiveScene as BaseScene;

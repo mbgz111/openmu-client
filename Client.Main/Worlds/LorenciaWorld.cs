@@ -22,6 +22,9 @@ namespace Client.Main.Worlds
             glow.Vignette = 0.22f;
         }
 
+        /// <summary>Lorencia lies under an open sky: morning, day, sunset and night light it in turn.</summary>
+        public override bool HasTimeOfDay => true;
+
         public override Client.Main.Graphics.HeightFogPreset HeightFog { get; } =
             new(new Microsoft.Xna.Framework.Vector3(0.550f, 0.500f, 0.420f), 0.3f);
 
@@ -81,6 +84,16 @@ namespace Client.Main.Worlds
             _birdManager = new BirdManager(this);
 
             base.AfterLoad();
+        }
+
+        protected override void AddWorldObjects(System.Collections.Generic.List<Task> tasks)
+        {
+            foreach (var bed in Terrain.FlowerBeds)
+            {
+                var obj = new FlowerBedObject { Tiles = bed };
+                Objects.Add(obj);
+                tasks.Add(obj.Load());
+            }
         }
 
         protected override void CreateMapTileObjects()

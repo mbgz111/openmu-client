@@ -253,6 +253,13 @@ namespace Client.Main.Controls.UI.Game.Quest
 
             if (onAccept != null) Accepted += onAccept;
             if (onReject != null) Rejected += onReject;
+            if (OriginalJobQuestWindow.TryShow(Scene ?? MuGame.Instance?.ActiveScene as Scenes.BaseScene, this))
+            {
+                // Original interface: the game's own window shows the quest; this control only keeps it.
+                Visible = false;
+                return;
+            }
+
 
             RecalculateLayout();
 
@@ -271,8 +278,35 @@ namespace Client.Main.Controls.UI.Game.Quest
             ShowQuest(data, canProceed: false);
         }
 
+        internal QuestData CurrentQuest => _questData;
+
+        internal bool InfoOnly => _infoOnly;
+
+        /// <summary>The player carried on in the original window.</summary>
+        internal void OriginalAccept()
+        {
+            try
+            {
+                Accepted?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "[QuestDialog] Error invoking Accepted event");
+            }
+
+            Close();
+        }
+
+        /// <summary>The player closed the original window.</summary>
+        internal void OriginalReject()
+        {
+            Rejected?.Invoke();
+            Close();
+        }
+
         public void Close()
         {
+            OriginalJobQuestWindow.HideWindow();
             Visible = false;
             if (Scene?.FocusControl == this)
             {

@@ -19,7 +19,7 @@ using Client.Main.Scenes;
 
 namespace Client.Main.Controls.UI.Game
 {
-    public class MoveCommandWindow : UIControl
+    public partial class MoveCommandWindow : UIControl
     {
         private const int WINDOW_TARGET_WIDTH = 250;
         private const int WINDOW_TARGET_HEIGHT = 550;
@@ -56,7 +56,7 @@ namespace Client.Main.Controls.UI.Game
         private const int ORNATE_ZEN_COLUMN = 84;
 
         private static bool IsModern => UiThemeManager.CurrentId == UiThemeId.Modern;
-        private bool? _appliedModern;
+        private UiThemeId? _appliedTheme;
         private bool _ornateCloseHovered;
         private int _ornateHoveredRow = -1;
 
@@ -169,10 +169,32 @@ namespace Client.Main.Controls.UI.Game
         private void ApplyTheme()
         {
             bool modern = IsModern;
-            if (_appliedModern == modern)
+            bool original = IsOriginal;
+            UiThemeId theme = original ? UiThemeId.Original : modern ? UiThemeId.Modern : UiThemeId.Classic;
+            if (_appliedTheme == theme)
                 return;
 
-            _appliedModern = modern;
+            _appliedTheme = theme;
+            if (original)
+            {
+                // The game's own window: its frame, rows and buttons come from the file.
+                EnsureOriginalWindow();
+                Rectangle box = Gfx.GfxTextInput.ToUnits(new Rectangle(0, 0, OriginalStageSize.X, OriginalStageSize.Y));
+                ControlSize = new Point(box.Width, box.Height);
+                ViewSize = ControlSize;
+                Y = 80;
+                BackgroundColor = Color.Transparent;
+                if (_titleLabel != null) _titleLabel.Visible = false;
+                if (_closeButton != null) _closeButton.Visible = false;
+                if (_scrollBar != null) _scrollBar.Visible = false;
+                _original.Visible = true;
+                _maxVisibleItems = OriginalRows;
+                _currentScrollOffset = 0;
+                return;
+            }
+
+            if (_original != null)
+                _original.Visible = false;
             ControlSize = modern ? new Point(ORNATE_WIDTH, ORNATE_HEIGHT) : new Point(WINDOW_TARGET_WIDTH, WINDOW_TARGET_HEIGHT);
             ViewSize = ControlSize;
             Y = modern ? 80 : WINDOW_Y_OFFSET_FROM_TOP; // below the location box, room for the title plaque
@@ -211,6 +233,8 @@ namespace Client.Main.Controls.UI.Game
                 return map;
             }).ToList();
             _currentlyDisplayableMaps = _currentlyDisplayableMaps.OrderBy(m => m.Index).ToList();
+            if (IsOriginal)
+                SortOriginal();
         }
 
         private bool CanPlayerMoveTo(MoveCommandInfo mapInfo, CharacterState playerState)
@@ -240,7 +264,7 @@ namespace Client.Main.Controls.UI.Game
         {
             // _logger.LogDebug($"Refreshing map list UI. ScrollOffset: {_currentScrollOffset}, MaxVisible: {_maxVisibleItems}, DisplayableMaps: {_currentlyDisplayableMaps.Count}");
             ClearMapListUI();
-            if (IsModern)
+            if (IsImmediate)
                 return;
 
             int listAreaY = PADDING_TOP_CONTENT;
@@ -331,7 +355,7 @@ namespace Client.Main.Controls.UI.Game
         private void UpdateScrollbarState()
         {
             bool needsScrollbar = _currentlyDisplayableMaps.Count > _maxVisibleItems;
-            if (IsModern)
+            if (IsImmediate)
             {
                 _scrollBar.Visible = false;
                 _currentScrollOffset = Math.Clamp(_currentScrollOffset, 0, Math.Max(0, _currentlyDisplayableMaps.Count - _maxVisibleItems));
@@ -403,6 +427,12 @@ namespace Client.Main.Controls.UI.Game
             }
 
             var playerState = _networkManager.GetCharacterState();
+            if (IsOriginal)
+            {
+                UpdateOriginal(playerState);
+                return;
+            }
+
             if (IsModern)
             {
                 UpdateOrnate(mouse, playerState);
@@ -478,7 +508,7 @@ namespace Client.Main.Controls.UI.Game
                 return false;
 
             int scrollDirection = scrollDelta > 0 ? 1 : -1;
-            if (IsModern)
+            if (IsImmediate)
             {
                 ScrollOrnate(-scrollDirection * 3);
                 Scene?.SetMouseInputConsumed();
@@ -513,6 +543,12 @@ namespace Client.Main.Controls.UI.Game
         public override void Draw(GameTime gameTime)
         {
             if (!Visible) return;
+            if (IsOriginal)
+            {
+                _original?.Draw(gameTime);
+                return;
+            }
+
             if (IsModern)
             {
                 DrawOrnate();
@@ -683,7 +719,7 @@ namespace Client.Main.Controls.UI.Game
                 Visible = false;
                 if (Scene?.FocusControl == this) Scene.FocusControl = null;
             }
-            else if (IsModern)
+            else if (IsImmediate)
             {
                 if (key == Keys.Up) ScrollOrnate(-1);
                 else if (key == Keys.Down) ScrollOrnate(1);

@@ -3,6 +3,7 @@ using Client.Main.Controllers;
 using Client.Main.Helpers;
 using Client.Main.Controls.UI.Common;
 using Client.Main.Controls.UI.Game.Common;
+using Client.Main.Controls.UI.Gfx;
 using Client.Main.Controls.UI.Ornate;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -17,6 +18,9 @@ namespace Client.Main.Controls.UI
         private readonly TextureControl _background;
         private readonly LabelControl _label;
         private readonly OkButton _okButton;
+
+        // Original interface: the message box of the game's own files takes the place of the three controls above.
+        private readonly OriginalPopup _original;
         private static readonly ILogger _logger = MuGame.AppLoggerFactory?.CreateLogger<MessageWindow>();
 
         public string Text
@@ -25,6 +29,7 @@ namespace Client.Main.Controls.UI
             set
             {
                 _label.Text = value ?? string.Empty;
+                _original?.SetMessage(_label.Text);
                 AdjustSizeAndLayout();
             }
         }
@@ -61,6 +66,18 @@ namespace Client.Main.Controls.UI
             _okButton.Click += (s, e) => Close();
             Controls.Add(_okButton);
 
+            if (OriginalPopup.Usable)
+            {
+                _original = new OriginalPopup();
+                _original.ShowOk("OK", Close);
+                Controls.Add(_original);
+                _background.Visible = _label.Visible = _okButton.Visible = false;
+                _okButton.Interactive = false;
+                Interactive = true;
+                BorderThickness = 0;
+                BackgroundColor = Color.Transparent;
+            }
+
             AdjustSizeAndLayout();
             ApplyThemeLayout();
         }
@@ -69,6 +86,13 @@ namespace Client.Main.Controls.UI
         {
             if (_label == null || _okButton == null)
                 return;
+
+            if (_original != null)
+            {
+                ControlSize = _original.UnitSize;
+                ViewSize = ControlSize;
+                return;
+            }
 
             bool modern = UiThemeManager.CurrentId == UiThemeId.Modern;
             int minWidth = modern ? 340 : 200;
@@ -103,6 +127,12 @@ namespace Client.Main.Controls.UI
 
         private void ApplyThemeLayout()
         {
+            if (_original != null)
+            {
+                AdjustSizeAndLayout();
+                return;
+            }
+
             bool season6 = UiThemeManager.CurrentId == UiThemeId.Season6;
             _background.Visible = !season6;
             _label.TextColor = season6 ? ModernHudTheme.TextWhite : OrnateStyle.TextLight;
@@ -131,10 +161,25 @@ namespace Client.Main.Controls.UI
             return window;
         }
 
+        /// <summary>A click on the box is used by it, so it does not reach the world behind.</summary>
+        public override bool OnClick()
+        {
+            if (_original == null)
+                return base.OnClick();
+            base.OnClick();
+            return true;
+        }
+
         public override void Draw(GameTime gameTime)
         {
             if (Status != GameControlStatus.Ready || !Visible)
                 return;
+
+            if (_original != null)
+            {
+                _original.Draw(gameTime);
+                return;
+            }
 
             if (UiThemeManager.CurrentId == UiThemeId.Season6)
             {

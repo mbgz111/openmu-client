@@ -30,15 +30,23 @@ namespace Client.Main.Controls.UI.Game.Inventory
         private const int WindowWidth = PlayerShopUi.GridWidth + Pad * 2;
         private const int TitleLabelY = HeaderHeight + 8;
         private const int TitleFieldY = TitleLabelY + 16;
-        private static readonly Rectangle GridLocal = new(Pad, TitleFieldY + 36, PlayerShopUi.GridWidth, PlayerShopUi.GridHeight);
-        private static readonly int SummaryY = GridLocal.Bottom + 10;
+        private static readonly Rectangle ModernGrid = new(Pad, TitleFieldY + 36, PlayerShopUi.GridWidth, PlayerShopUi.GridHeight);
+        private static readonly int SummaryY = ModernGrid.Bottom + 10;
         private static readonly int EditorY = SummaryY + 30;
         private static readonly int ActionY = EditorY + 62;
         private static readonly int WindowHeight = ActionY + 44;
-        private static readonly Rectangle CloseLocal = new(WindowWidth - 40, 10, 28, 28);
-        private static readonly Rectangle ActionLocal = new(Pad, ActionY, PlayerShopUi.GridWidth, 32);
-        private static readonly Rectangle ConfirmLocal = new(Pad + 150, EditorY + 26, 54, 24);
-        private static readonly Rectangle CancelLocal = new(Pad + 210, EditorY + 26, 62, 24);
+
+        // With the Original interface the window is the game's own store frame (OriginalStoreFrame): the price is
+        // asked in a box of its own and the frame has one button to open the store and one to close it.
+        private static bool IsOriginal => PlayerShopUi.IsOriginal;
+        private static Rectangle GridLocal => IsOriginal ? OriginalStoreFrame.Grid : ModernGrid;
+        private static Rectangle CloseLocal => IsOriginal ? OriginalStoreFrame.Close : new Rectangle(WindowWidth - 40, 10, 28, 28);
+        private static Rectangle HeaderLocal => IsOriginal ? OriginalStoreFrame.Header : new Rectangle(0, 0, WindowWidth, HeaderHeight);
+        private Rectangle ActionLocal => !IsOriginal ? new Rectangle(Pad, ActionY, PlayerShopUi.GridWidth, 32)
+            : _state.IsPlayerShopOpen ? OriginalStoreFrame.CloseButton : OriginalStoreFrame.OpenButton;
+        private static Rectangle ConfirmLocal => IsOriginal ? Rectangle.Empty : new Rectangle(Pad + 150, EditorY + 26, 54, 24);
+        private static Rectangle CancelLocal => IsOriginal ? Rectangle.Empty : new Rectangle(Pad + 210, EditorY + 26, 62, 24);
+        private readonly OriginalStoreFrame _originalFrame = new();
 
         private readonly CharacterState _state;
         private readonly TextFieldControl _title;
@@ -66,7 +74,6 @@ namespace Client.Main.Controls.UI.Game.Inventory
             _state = state;
             AutoViewSize = false;
             Interactive = true;
-            ControlSize = ViewSize = new Point(WindowWidth, WindowHeight);
             Align = ControlAlign.Left | ControlAlign.VerticalCenter;
             Visible = false;
 
@@ -79,6 +86,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
             _price.EnterKeyPressed += (_, _) => MuGame.ScheduleOnMainThread(ConfirmPricing);
             Controls.Add(_title);
             Controls.Add(_price);
+            ApplyLayout();
 
             _state.PlayerShopPriceResult += OnPriceResult;
             _state.PlayerShopMoveResult += OnMoveResult;
@@ -94,6 +102,27 @@ namespace Client.Main.Controls.UI.Game.Inventory
             return field;
         }
 
+        /// <summary>Sizes the window and places the name field for the interface in use.</summary>
+        private void ApplyLayout()
+        {
+            if (IsOriginal)
+            {
+                ControlSize = ViewSize = OriginalStoreFrame.Size;
+                Rectangle box = OriginalStoreFrame.NameBox;
+                _title.X = box.X;
+                _title.Y = box.Y;
+                _title.ViewSize = new Point(box.Width, box.Height);
+                _title.Skin = TextFieldSkin.Flat;
+                _title.BackgroundColor = Color.Transparent;
+                _title.BorderThickness = 0;
+                _title.FontSize = 12f * OriginalStoreFrame.Units;
+                _title.TextColor = new Color(255, 153, 0);
+                return;
+            }
+
+            ControlSize = ViewSize = new Point(WindowWidth, WindowHeight);
+        }
+
         public override void Dispose()
         {
             _state.PlayerShopPriceResult -= OnPriceResult;
@@ -105,11 +134,12 @@ namespace Client.Main.Controls.UI.Game.Inventory
 
         public void Show()
         {
+            ApplyLayout();
             var inventory = FindInventory();
             if (inventory is { Visible: true })
             {
                 Align = ControlAlign.None;
-                X = Math.Max(10, inventory.X - WindowWidth - 8);
+                X = Math.Max(10, inventory.X - ControlSize.X - 8);
                 Y = Math.Max(10, inventory.Y);
             }
             Visible = true;
@@ -236,6 +266,27 @@ namespace Client.Main.Controls.UI.Game.Inventory
         {
             _pricing = request;
             _price.Value = initialPrice;
+            if (IsOriginal)
+            {
+                // The game asks for the price in a box of its own.
+                BlurField(_title);
+                Client.Main.Controls.UI.Gfx.OriginalInputPopup.Show(
+                    "Personal Store",
+                    "Price of " + PlayerShopUi.GetItemDisplayName(request.Item) + " (e.g. 500k, 1.5kk)",
+                    CleanPrice,
+                    text =>
+                    {
+                        if (!ReferenceEquals(_pricing, request)) return;
+                        _price.Value = text;
+                        ConfirmPricing();
+                        // A price that cannot be read leaves the request open: nothing would close it.
+                        if (ReferenceEquals(_pricing, request)) CancelPricing();
+                    },
+                    () => { if (ReferenceEquals(_pricing, request)) CancelPricing(); },
+                    initialPrice);
+                return;
+            }
+
             _price.Visible = true;
             FocusField(_price);
         }
@@ -325,12 +376,19 @@ namespace Client.Main.Controls.UI.Game.Inventory
         private void SanitizePrice()
         {
             string value = _price.Value;
+            string cleaned = CleanPrice(value);
+            if (cleaned != value) _price.Value = cleaned;
+        }
+
+        /// <summary>Keeps what a price can be written with: digits, the k/m/b marks and separators.</summary>
+        private static string CleanPrice(string value)
+        {
             var filtered = new StringBuilder(value.Length);
             foreach (char c in value.ToLowerInvariant())
                 if (char.IsDigit(c) || c is 'k' or 'm' or 'b' or '.' or ',' or ' ')
                     filtered.Append(c);
             if (filtered.Length > 16) filtered.Length = 16;
-            if (filtered.ToString() != value) _price.Value = filtered.ToString();
+            return filtered.ToString();
         }
 
         private void LimitTitle()
@@ -507,6 +565,15 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 return;
             }
 
+            if (IsOriginal && _pricing != null)
+            {
+                // The price question waits for its answer: the stall behind it stays still.
+                _closeHovered = _actionHovered = _confirmHovered = _cancelHovered = false;
+                _hoveredSlot = null;
+                _isDragging = false;
+                return;
+            }
+
             var mouse = MuGame.Instance.UiMouseState;
             var previous = MuGame.Instance.PrevUiMouseState;
             Point position = mouse.Position;
@@ -546,7 +613,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
                     else OpenShop();
                     return;
                 }
-                if (Translate(new Rectangle(0, 0, WindowWidth, HeaderHeight)).Contains(hit))
+                if (Translate(HeaderLocal).Contains(hit))
                 {
                     _isDragging = true;
                     _dragOffset = new Point(position.X - X, position.Y - Y);
@@ -562,7 +629,9 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 return;
             }
 
-            if (leftPressed)
+            // The game's own window sets the price with the right button (its item box says so, text 1101)
+            // and the left button takes the item off the stall.
+            if (leftPressed != IsOriginal)
             {
                 string initial = _prices.TryGetValue(slot, out uint current) ? current.ToString() : _lastPrice;
                 BeginPricing(new PricingRequest(item, item.RawData.ToArray(), slot, slot), initial);
@@ -606,6 +675,13 @@ namespace Client.Main.Controls.UI.Game.Inventory
 
         private void SetStatus(string text, Color color)
         {
+            // The game's own window has no line for it: it goes to the chat.
+            if (IsOriginal)
+            {
+                (MuGame.Instance?.ActiveScene as Client.Main.Scenes.GameScene)?.ChatLog?.AddMessage("System", text, Client.Main.Models.MessageType.System);
+                return;
+            }
+
             _status = text;
             _statusColor = color;
             _statusUntil = (_gameTime?.TotalGameTime.TotalSeconds ?? 0) + 4;
@@ -621,6 +697,25 @@ namespace Client.Main.Controls.UI.Game.Inventory
             if (sb == null || pixel == null) return;
 
             bool shopOpen = _state.IsPlayerShopOpen;
+            if (IsOriginal)
+            {
+                var originalScope = PlayerShopUi.BeginUiBatch();
+                try
+                {
+                    bool canOpen = !shopOpen && !IsBusy && GetOpenBlocker() == null;
+                    _originalFrame.Draw(sb, DisplayRectangle.Location, Alpha, "Personal Store", null, _closeHovered,
+                        (canOpen, _actionHovered && !shopOpen), (shopOpen, _actionHovered && shopOpen));
+                    DrawGrid(sb, pixel, gameTime, shopOpen);
+                }
+                finally
+                {
+                    originalScope?.Dispose();
+                }
+
+                base.Draw(gameTime);
+                return;
+            }
+
             var scope = PlayerShopUi.BeginUiBatch();
             try
             {
@@ -687,7 +782,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 if (editing) UiDrawHelper.DrawBorder(sb, rect, ModernHudTheme.AccentBright * Alpha, 2);
             }
 
-            if (_shopItems.Count == 0 && _pricing == null)
+            if (_shopItems.Count == 0 && _pricing == null && !IsOriginal)
             {
                 PlayerShopUi.DrawTextCentered(sb, "Drag items here from your inventory", new Rectangle(grid.X, grid.Y + grid.Height / 2 - 16, grid.Width, 16),
                     ModernHudTheme.TextGray, 12f, Alpha);
@@ -823,6 +918,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
             base.DrawAfter(gameTime);
             if (!Visible || _isDragging || _hoveredSlot is not byte slot || !_shopItems.TryGetValue(slot, out var item)) return;
             if (CarriedInventoryItem != null) return;
+            if (IsOriginal && _pricing != null) return; // the price question is on screen
             var sb = GraphicsManager.Instance.Sprite;
             if (sb == null) return;
 
@@ -832,7 +928,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 Type = Core.Utilities.ItemTooltip.ItemTooltipType.MyShop,
                 PersonalShopPrice = _prices.TryGetValue(slot, out uint price) ? price : null,
             });
-            if (!_state.IsPlayerShopOpen)
+            if (!_state.IsPlayerShopOpen && !IsOriginal)
                 lines.Add(("Click: change price  |  Right-click: take back", ModernHudTheme.TextGray));
 
             var avoid = PlayerShopUi.CellRect(Grid, item.GridPosition, item.Definition.Width, item.Definition.Height);

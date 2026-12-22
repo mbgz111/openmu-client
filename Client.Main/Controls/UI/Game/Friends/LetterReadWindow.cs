@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using Client.Main.Controls.UI.Game.Common;
 using Client.Main.Controls.UI.Game.Inventory;
+using Client.Main.Controls.UI.Gfx;
 using Client.Main.Core.Client;
 using Client.Main.Models;
 using Microsoft.Xna.Framework;
@@ -51,15 +52,91 @@ namespace Client.Main.Controls.UI.Game.Friends
         protected override string Title => "LETTER";
         protected override string? Subtitle => _letter?.Subject;
 
+        /// <summary>Subject of the letter being read.</summary>
+        internal string Subject => _letter?.Subject ?? string.Empty;
+
         public void Open(LetterEntry letter)
         {
             _letter = letter;
             _scroll = 0;
-            _lines = letter.Message != null ? WrapText(letter.Message, TextSize, BodyLocal.Width - 20) : new List<string>();
             // The server marks the letter as read and sends the text; ask again so the state is synced.
             if (MuGame.Network?.GetCharacterService() is { } service)
                 _ = service.SendLetterReadRequestAsync(letter.Index);
             Show();
+            Rewrap();
+        }
+
+        private void Rewrap()
+        {
+            _lines = _letter?.Message is { } message
+                ? WrapText(message, Original ? OriginalTextSize : TextSize, Original ? OriginalBox(OriginalBodyBox).Width - 4 : BodyLocal.Width - 20)
+                : new List<string>();
+        }
+
+        // ─────────────────────────────── Original interface ───────────────────────────────
+
+        // Stage pixels of "Content_Receive" of Data/Interface/GFx/FriendWindow.
+        private static readonly Rectangle OriginalBodyBox = new(20, 70, 366, 144);
+        private const int OriginalLineHeight = 12;
+        private GfxWindowButton? _previous, _next;
+
+        protected override string? OriginalContent => "Content_Receive";
+
+        protected override void BuildOriginal(GfxWindowControl frame)
+        {
+            frame.AddButton("content.btnReply", "Reply", Reply);
+            frame.AddButton("content.btnDelete", "Delete", Delete);
+            _previous = frame.AddButton("content.btnPrev", "Prev", () => OpenNeighbour(-1));
+            _next = frame.AddButton("content.btnNext", "Next", () => OpenNeighbour(1));
+            frame.AddButton("content.btnClose", "Close", Hide);
+        }
+
+        /// <summary>The letter before or after the open one in the mailbox, if there is one.</summary>
+        private LetterEntry? Neighbour(int step)
+        {
+            if (_letter == null) return null;
+            var letters = _friends.GetLetters();
+            for (int i = 0; i < letters.Count; i++)
+            {
+                if (letters[i].Index != _letter.Index) continue;
+                int other = i + step;
+                return other >= 0 && other < letters.Count ? letters[other] : null;
+            }
+
+            return null;
+        }
+
+        private void OpenNeighbour(int step)
+        {
+            if (Neighbour(step) is { } letter) Open(letter);
+        }
+
+        protected override void UpdateOriginal(GameTime gameTime, bool mouseInside, int wheel)
+        {
+            int visible = OriginalBox(OriginalBodyBox).Height / OriginalLineHeight;
+            if (wheel != 0) _scroll -= Math.Sign(wheel) * 2;
+            _scroll = Math.Clamp(_scroll, 0, Math.Max(0, _lines.Count - visible));
+            if (_previous != null) _previous.Enabled = Neighbour(-1) != null;
+            if (_next != null) _next.Enabled = Neighbour(1) != null;
+        }
+
+        protected override void DrawOriginal(SpriteBatch sb, GameTime gameTime)
+        {
+            if (_letter == null) return;
+            DrawOriginalText(sb, $"{_letter.Sender}  ({_letter.Timestamp})", 54f, 18f, OriginalGold);
+            DrawOriginalText(sb, "Title", 34f, 45f, OriginalGold);
+            DrawOriginalText(sb, _letter.Subject, 115f, 45f, OriginalText);
+
+            Rectangle body = OriginalBox(OriginalBodyBox);
+            if (_letter.Message == null)
+            {
+                PlayerShopUi.DrawText(sb, "Loading letter...", new Vector2(body.X + 2, body.Y), OriginalText, OriginalTextSize, Alpha);
+                return;
+            }
+
+            int visible = body.Height / OriginalLineHeight;
+            for (int i = 0; i < visible && _scroll + i < _lines.Count; i++)
+                PlayerShopUi.DrawText(sb, _lines[_scroll + i], new Vector2(body.X + 2, body.Y + i * OriginalLineHeight), GfxTextInput.DefaultColor, OriginalTextSize, Alpha);
         }
 
         private void OnLetterOpened(LetterEntry letter)
@@ -68,7 +145,7 @@ namespace Client.Main.Controls.UI.Game.Friends
             {
                 if (_letter == null || letter.Index != _letter.Index) return;
                 _letter = letter;
-                _lines = WrapText(letter.Message ?? string.Empty, TextSize, BodyLocal.Width - 20);
+                Rewrap();
             });
         }
 

@@ -295,17 +295,13 @@ namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
                 Get = () => Constants.SUN_ENABLED,
                 Set = v => Constants.SUN_ENABLED = v
             },
-            new SettingToggle
+            new SettingChoice
             {
-                Label = "Day-Night Cycle",
-                Description = "Move the sun with the real-world clock.",
-                Get = () => Constants.ENABLE_DAY_NIGHT_CYCLE,
-                Set = v =>
-                {
-                    Constants.ENABLE_DAY_NIGHT_CYCLE = v;
-                    if (!v)
-                        SunCycleManager.ResetToDefault();
-                }
+                Label = "Time of Day",
+                Description = "Light of the open-air maps: the game clock (morning, day, sunset, night in turn), one hour that stays, or the classic daylight.",
+                Choices = new[] { "Always Day", "Cycle", "Morning", "Noon", "Sunset", "Night" },
+                GetIndex = () => (int)SunCycleManager.Mode,
+                SetIndex = i => SunCycleManager.Mode = (TimeOfDayMode)Math.Clamp(i, 0, 5)
             },
             new SettingChoice
             {
@@ -445,10 +441,10 @@ namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
             {
                 Label = "Interface Style",
                     Persist = false,
-                Description = "Modern is the original interface. Classic uses the alternate HUD, windows and assets.",
-                Choices = new[] { "Modern", "Classic" },
-                GetIndex = () => UiThemeManager.CurrentId == UiThemeId.Classic ? 1 : 0,
-                SetIndex = i => UiThemeManager.SetTheme(i == 1 ? UiThemeId.Classic : UiThemeId.Modern)
+                Description = "Original is the game's own interface, drawn from the game data. Modern and Classic are the client's alternate interfaces.",
+                Choices = new[] { "Original", "Modern", "Classic" },
+                GetIndex = () => UiThemeManager.CurrentId switch { UiThemeId.Original => 0, UiThemeId.Classic => 2, _ => 1 },
+                SetIndex = i => UiThemeManager.SetTheme(i switch { 0 => UiThemeId.Original, 2 => UiThemeId.Classic, _ => UiThemeId.Modern })
             },
             new SettingHeader { Label = "Movement & Camera" },
             new SettingToggle
@@ -471,6 +467,17 @@ namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
             },
             new SettingToggle
             {
+                Label = "New Item Glow",
+                Description = "Upgraded items glow on their edges and keep their texture readable, instead of the classic chrome.",
+                Get = () => Constants.STYLIZED_ITEM_GLOW,
+                Set = v =>
+                {
+                    Constants.STYLIZED_ITEM_GLOW = v;
+                    GraphicsManager.Instance?.ApplyStylizedItemGlow();
+                }
+            },
+            new SettingToggle
+            {
                 Label = "Inventory Camera Zoom",
                 Description = "Opening the inventory in a safe zone moves the camera in to show off the character's equipment.",
                 Get = () => Constants.INVENTORY_CAMERA_SHOWCASE,
@@ -487,6 +494,20 @@ namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
                     Constants.SHOW_DEBUG_PANEL = v;
                     SettingsActions.ApplyDebugPanelSetting();
                 }
+            },
+            new SettingToggle
+            {
+                Label = "Character Info",
+                Description = "Original interface: always show the name and life bar above your own character.",
+                Get = () => Constants.SHOW_CHARACTER_INFO,
+                Set = v => Constants.SHOW_CHARACTER_INFO = v
+            },
+            new SettingToggle
+            {
+                Label = "Monster Info",
+                Description = "Show a life bar above the monsters you have hit.",
+                Get = () => Constants.SHOW_MONSTER_INFO,
+                Set = v => Constants.SHOW_MONSTER_INFO = v
             },
         };
 

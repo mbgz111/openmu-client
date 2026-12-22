@@ -408,7 +408,7 @@ namespace Client.Main.Objects
             bindings.TextureCoordinateOffset?.SetValue(Vector2.Zero);
             bindings.AdditiveAlphaCutoff?.SetValue(0f);
             bindings.TerrainDynamicIntensityScale?.SetValue(1.5f);
-            bindings.AmbientLight?.SetValue(_ambientLightVector * SunCycleManager.AmbientMultiplier);
+            bindings.AmbientLight?.SetValue(_ambientLightVector * SunCycleManager.AmbientColor);
             bindings.DebugLightingAreas?.SetValue(Constants.DEBUG_LIGHTING_AREAS ? 1.0f : 0.0f);
             // Shared effect: set every draw so map objects never inherit a character's rim.
             bindings.RimStrength?.SetValue(ResolveRimStrength());

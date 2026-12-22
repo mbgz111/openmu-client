@@ -26,15 +26,15 @@ using MUnique.OpenMU.Network.Packets.ServerToClient;
 
 namespace Client.Main.Controls.UI.Game
 {
-    public class ChaosMixControl : UIControl
+    public partial class ChaosMixControl : UIControl
     {
         // ═══════════════════════════════════════════════════════════════
         // WINDOW DIMENSIONS
         // ═══════════════════════════════════════════════════════════════
         public const int Columns = 8;
         public const int Rows = 4;
-        private const int SLOT_WIDTH = 34;
-        private const int SLOT_HEIGHT = 34;
+        private static int SLOT_WIDTH => IsOriginal ? OriginalSlot : 34;
+        private static int SLOT_HEIGHT => IsOriginal ? OriginalSlot : 34;
 
         private const int HEADER_HEIGHT = 52;
         private const int SECTION_HEADER_HEIGHT = 22;
@@ -44,9 +44,9 @@ namespace Client.Main.Controls.UI.Game
         private const int WINDOW_MARGIN = 12;
         private const int SECTION_SPACING = 10;
 
-        private static readonly int GRID_WIDTH = Columns * SLOT_WIDTH;
-        private static readonly int GRID_HEIGHT = Rows * SLOT_HEIGHT;
-        private static readonly int WINDOW_WIDTH = GRID_WIDTH + GRID_PADDING * 2 + WINDOW_MARGIN * 2;
+        private static int GRID_WIDTH => Columns * SLOT_WIDTH;
+        private static int GRID_HEIGHT => Rows * SLOT_HEIGHT;
+        private static int WINDOW_WIDTH => GRID_WIDTH + GRID_PADDING * 2 + WINDOW_MARGIN * 2;
 
         // ═══════════════════════════════════════════════════════════════
         // MODERN DARK THEME (muonline-ui-design skill)
@@ -185,11 +185,8 @@ namespace Client.Main.Controls.UI.Game
             var factory = loggerFactory ?? MuGame.AppLoggerFactory;
             _logger = factory?.CreateLogger<ChaosMixControl>();
 
-            BuildLayoutMetrics();
-
             AutoViewSize = false;
-            ControlSize = new Point(WINDOW_WIDTH, _mixButtonRect.Bottom + WINDOW_MARGIN);
-            ViewSize = ControlSize;
+            ApplyLayout();
             Interactive = true;
             Visible = false;
             Align = ControlAlign.VerticalCenter | ControlAlign.Left;
@@ -215,6 +212,7 @@ namespace Client.Main.Controls.UI.Game
             _window = window ?? Goblin;
             _recipes = _window.Groups.SelectMany(MixRecipeDatabase.GetRecipes).ToList();
             _socketSlot = 0;
+            ApplyLayout();
             ForceAlignNow();
             Align = ControlAlign.None;
 
@@ -303,10 +301,22 @@ namespace Client.Main.Controls.UI.Game
                 return;
             }
 
-            EnsureStaticSurface();
+            bool original = IsOriginal;
+            if (!original)
+                EnsureStaticSurface();
 
             var sb = GraphicsManager.Instance.Sprite;
             using var scope = new SpriteBatchScope(sb, SpriteSortMode.Deferred, BlendState.AlphaBlend, GraphicsManager.GetQualityLinearSamplerState(), transform: UiScaler.SpriteTransform);
+
+            if (original)
+            {
+                // The game's own window carries its texts and buttons in the frame.
+                DrawOriginalFrame(sb);
+                DrawGridOverlays(sb);
+                DrawChaosItems(sb);
+                DrawOriginalTooltip(sb);
+                return;
+            }
 
             sb.Draw(_staticSurface, DisplayRectangle, Color.White * Alpha);
 
@@ -346,8 +356,25 @@ namespace Client.Main.Controls.UI.Game
         // Layout
         // ═══════════════════════════════════════════════════════════════
 
+        /// <summary>Sizes the window for the interface in use (it can change between two openings).</summary>
+        private void ApplyLayout()
+        {
+            BuildLayoutMetrics();
+            ControlSize = IsOriginal
+                ? new Point(OriginalWidth, OriginalHeight)
+                : new Point(WINDOW_WIDTH, _mixButtonRect.Bottom + WINDOW_MARGIN);
+            ViewSize = ControlSize;
+            InvalidateStaticSurface();
+        }
+
         private void BuildLayoutMetrics()
         {
+            if (IsOriginal)
+            {
+                BuildOriginalLayout();
+                return;
+            }
+
             _headerRect = new Rectangle(0, 0, WINDOW_WIDTH, HEADER_HEIGHT);
 
             int frameX = WINDOW_MARGIN;
@@ -669,7 +696,9 @@ namespace Client.Main.Controls.UI.Game
             if (activeDragged == null)
             {
                 ItemGridRenderHelper.DrawGridOverlays(sb, pixel, DisplayRectangle, _gridRect, _hoveredItem, _hoveredSlot,
-                    SLOT_WIDTH, SLOT_HEIGHT, Theme.SlotHover, Theme.Secondary, Alpha);
+                    SLOT_WIDTH, SLOT_HEIGHT,
+                    IsOriginal ? ItemGridRenderHelper.OriginalSlotHover : Theme.SlotHover,
+                    IsOriginal ? ItemGridRenderHelper.OriginalItemHover : Theme.Secondary, Alpha);
             }
         }
 
@@ -694,21 +723,24 @@ namespace Client.Main.Controls.UI.Game
                 bool isHovered = item == _hoveredItem;
                 Texture2D texture = ResolveItemTexture(item, rect.Width, rect.Height, animated: isHovered, allowGenerate: true);
 
-                Color glowColor = ItemUiHelper.GetItemGlowColor(item, GlowPalette);
-                if (glowColor.A > 0 || isHovered)
+                // The game's own window shows the item on the bare cells.
+                bool original = IsOriginal;
+                Color glowColor = original ? Color.Transparent : ItemUiHelper.GetItemGlowColor(item, GlowPalette);
+                if (!original && (glowColor.A > 0 || isHovered))
                 {
                     Color finalGlow = isHovered ? Color.Lerp(glowColor, Theme.Accent, 0.4f) : glowColor;
                     finalGlow.A = (byte)Math.Min(255, finalGlow.A + (isHovered ? 40 : 0));
                     ItemUiHelper.DrawItemGlow(sb, pixel, rect, finalGlow);
                 }
 
-                sb.Draw(pixel, new Rectangle(rect.X + 1, rect.Y + 1, rect.Width - 2, rect.Height - 2), isHovered ? Theme.SlotHover : Theme.SlotBg);
+                if (!original)
+                    sb.Draw(pixel, new Rectangle(rect.X + 1, rect.Y + 1, rect.Width - 2, rect.Height - 2), isHovered ? Theme.SlotHover : Theme.SlotBg);
 
                 if (texture != null)
                 {
                     sb.Draw(texture, rect, Color.White * Alpha);
                 }
-                else
+                else if (!original)
                 {
                     ItemGridRenderHelper.DrawItemPlaceholder(sb, pixel, font, rect, item, Theme.BgLight, Theme.TextGray * 0.8f);
                 }
